@@ -561,6 +561,8 @@
           <a id="dlBothPdfBtn" class="btn btn-outline btn-sm" target="_blank" title="Download Full Combined PDF Report">⬇ Combined PDF</a>
           <a id="dlDocxBtn" class="btn btn-primary btn-sm" target="_blank" title="Download clean editable Microsoft Word manuscript ready to submit to supervisor/university">⬇ Clean Final .docx</a>
           <a id="dlTrackedDocxBtn" class="btn btn-outline btn-sm" style="border-color:#86efac;background:#f0fdf4;color:#166534;" target="_blank" title="Download Word document with every humanized/updated sentence highlighted in green">⬇ Green Changes .docx</a>
+          <a id="dlCoverDocxBtn" class="btn btn-outline btn-sm" target="_blank" title="Download the custom cover page (Word) filled with this document's details">⬇ Cover Page .docx</a>
+          <a id="dlCoverPdfBtn" class="btn btn-outline btn-sm" target="_blank" title="Download the custom cover page (PDF) filled with this document's details">⬇ Cover Page .pdf</a>
           <button class="btn btn-outline btn-sm" style="border-color:#7dd3fc;background:#f0f9ff;color:#0369a1;" onclick="openValidationModal()" title="Run independent multi-detector &amp; factual integrity verification">🔬 Verify Authenticity</button>
         </div>
       </div>
@@ -793,6 +795,8 @@ function refreshReportHeaderAndLinks(){
   document.getElementById('dlBothPdfBtn').href = `/api/jobs/${currentJob.id}/report.pdf?mode=both`;
   document.getElementById('dlDocxBtn').href = `/api/jobs/${currentJob.id}/export_docx?tracked=false`;
   document.getElementById('dlTrackedDocxBtn').href = `/api/jobs/${currentJob.id}/export_docx?tracked=true`;
+  document.getElementById('dlCoverDocxBtn').href = `/api/jobs/${currentJob.id}/cover.docx`;
+  document.getElementById('dlCoverPdfBtn').href = `/api/jobs/${currentJob.id}/cover.pdf`;
 }
 
 let citationJumpCursor = { uncited: 0, cited: 0 };

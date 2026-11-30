@@ -13,24 +13,24 @@ env/
 
 # Runtime app data (uploaded documents, audio, SQLite diagnostic logs & local job history)
 app/data/
-turnitin/app/data/
+localscribe/app/data/
+verischolar/app/data/
+ilovepdf/app/data/
 *.db
 *.db-shm
 *.db-wal
 *.jsonl
 *.log
 
-# Private sample documents & local test folders
-textul/
-i love pdf/
+# Private sample documents, audio & local test folders
+localscribe/samples/
+verischolar/samples/
+ilovepdf/samples/
 *.mp3
 *.wav
 *.m4a
 *.mp4
 *.zip
-elevenlab script text.txt
-ElevenLabs*.txt
-my local*.txt
 rea-main/
 
 # OS / IDE

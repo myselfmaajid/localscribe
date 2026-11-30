@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+python-multipart
+pymupdf
+python-docx
+opencv-python
+pillow
+numpy
+# Optional extra OCR engines:
+# rapidocr-onnxruntime
+# google-genai

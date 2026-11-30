@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalPDF OCR Studio — Free Unlimited PDF to Editable Word</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162033;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --blue: #3b82f6;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      background: #0b1220;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.5px;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; }
+    .brand p { font-size: 12px; color: var(--muted); }
+    .status-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .pill.free { color: #86efac; border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.1); }
+
+    /* Main Layout */
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      min-height: 0;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { border-right: none; border-bottom: 1px solid var(--border); max-height: 260px; }
+    }
+
+    /* Sidebar */
+    aside {
+      background: #0b1220;
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .sidebar-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sidebar-head h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn-sm:hover { background: #293548; }
+    .job-list { display: flex; flex-direction: column; gap: 8px; }
+    .job-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      position: relative;
+    }
+    .job-card:hover { border-color: #475569; background: var(--panel); }
+    .job-card.active { border-color: var(--accent); background: rgba(239, 68, 68, 0.08); }
+    .job-title {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding-right: 22px;
+    }
+    .job-meta { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .job-del {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    .job-del:hover { color: #f87171; background: rgba(239, 68, 68, 0.15); }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .badge.completed { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .badge.processing, .badge.queued { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+    .badge.failed { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .badge.ocr { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .badge.digital { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+
+    /* Main Workspace */
+    main {
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Upload & Settings Panel */
+    .upload-section {
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .dropzone {
+      border: 2px dashed #475569;
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.75), rgba(15, 23, 42, 0.75));
+      border-radius: 16px;
+      padding: 44px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(239, 68, 68, 0.08);
+      transform: translateY(-1px);
+    }
+    .dropzone-icon { font-size: 42px; margin-bottom: 10px; }
+    .dropzone h2 { font-size: 20px; margin-bottom: 6px; }
+    .dropzone p { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 11px 22px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-green { background: var(--green); color: #052e16; }
+    .btn-green:hover { background: #059669; color: #fff; }
+    .btn-secondary {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-secondary:hover { background: #293548; }
+
+    .options-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .field select, .field input[type="password"], .field input[type="text"] {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 13px;
+    }
+    .checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    /* Progress View */
+    .progress-card {
+      max-width: 720px;
+      width: 100%;
+      margin: 24px auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      text-align: center;
+    }
+    .progress-bar-wrap {
+      width: 100%;
+      height: 12px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 18px 0 12px;
+      border: 1px solid var(--border);
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ef4444, #f59e0b);
+      transition: width 0.3s ease;
+    }
+
+    /* Result / Editor Workspace */
+    .result-toolbar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .result-info h2 { font-size: 16px; margin-bottom: 4px; }
+    .result-stats { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
+    .export-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .page-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .page-nav-controls { display: flex; align-items: center; gap: 8px; }
+
+    .split-view {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 16px;
+      min-height: 540px;
+    }
+    @media (max-width: 1080px) {
+      .split-view { grid-template-columns: 1fr; }
+    }
+    .pane {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .pane-head {
+      padding: 10px 14px;
+      background: #162033;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .preview-body {
+      padding: 16px;
+      overflow: auto;
+      background: #0b1220;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      max-height: 75vh;
+    }
+    .preview-body img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      background: #fff;
+    }
+    .editor-body {
+      padding: 14px;
+      overflow-y: auto;
+      max-height: 75vh;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .block-item {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .block-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .block-bar select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11px;
+    }
+    .block-textarea {
+      width: 100%;
+      min-height: 54px;
+      resize: vertical;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+      padding: 6px;
+    }
+    .block-textarea:focus {
+      outline: none;
+      border-color: var(--blue);
+      background: rgba(59, 130, 246, 0.06);
+    }
+    .block-textarea.heading1 { font-size: 18px; font-weight: 700; color: #f8fafc; }
+    .block-textarea.heading2 { font-size: 15px; font-weight: 700; color: #e2e8f0; }
+
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #10b981;
+      color: #052e16;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      z-index: 1000;
+    }
+    .toast.error { background: #ef4444; color: #fff; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">PDF</div>
+      <div>
+        <h1>LocalPDF OCR Studio</h1>
+        <p>100% Free, Unlimited Local PDF &amp; Scanned Image to Editable Word (.docx)</p>
+      </div>
+    </div>
+    <div class="status-pills" id="statusPills">
+      <span class="pill free"><span class="dot"></span> $0 Forever · 100% Local</span>
+      <span class="pill" id="enginePill">Checking OCR engines...</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="sidebar-head">
+        <h2>Conversions</h2>
+        <button class="btn-sm" id="newUploadBtn">+ New File</button>
+      </div>
+      <div class="job-list" id="jobList">
+        <div style="color:var(--muted);font-size:12px;">No conversions yet. Upload a PDF to begin.</div>
+      </div>
+    </aside>
+
+    <main>
+      <!-- Upload View -->
+      <section id="uploadView" class="upload-section">
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-icon">📄➡️📝</div>
+          <h2>Drop your PDF or Scanned Image here</h2>
+          <p>Scanned PDFs, digital PDFs, hybrid PDFs, PNG, JPG, TIFF — converted into 100% editable Word (.docx) text, never stuck as images.</p>
+          <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp" multiple class="hidden" />
+          <button class="btn-primary" id="chooseFileBtn">Select PDF / Image File</button>
+        </div>
+
+        <div class="options-card">
+          <div class="options-grid">
+            <div class="field">
+              <label for="modeSelect">Conversion Mode</label>
+              <select id="modeSelect">
+                <option value="auto" selected>Auto Smart Hybrid (OCR scanned pages only)</option>
+                <option value="force_ocr">Force OCR on All Pages (Best for scanned PDFs)</option>
+                <option value="digital_only">Digital Text Only (Fast, no OCR)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="engineSelect">OCR Engine</label>
+              <select id="engineSelect">
+                <option value="windows_ocr">Windows Native OCR (Free, Built-in)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="langSelect">OCR Language</label>
+              <select id="langSelect">
+                <option value="en-US">English (en-US)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="dpiSelect">Scan Resolution (DPI)</label>
+              <select id="dpiSelect">
+                <option value="180">180 DPI (Fast)</option>
+                <option value="250" selected>250 DPI (Balanced — Recommended)</option>
+                <option value="300">300 DPI (High Accuracy for small text)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field hidden" id="geminiKeyWrap" style="margin-top:12px;">
+            <label for="geminiKeyInput">Google Gemini API Key (optional — leave blank to use GEMINI_API_KEY env var)</label>
+            <input type="password" id="geminiKeyInput" placeholder="AIza..." />
+          </div>
+
+          <div class="checks">
+            <label><input type="checkbox" id="enhanceCheck" checked /> Enhance scan contrast &amp; sharpness</label>
+            <label><input type="checkbox" id="deskewCheck" checked /> Auto-deskew crooked scans</label>
+            <label><input type="checkbox" id="pageBreaksCheck" checked /> Keep page breaks in Word (.docx)</label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Progress View -->
+      <section id="progressView" class="progress-card hidden">
+        <h2 id="progressTitle">Converting document...</h2>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" id="progressBar"></div>
+        </div>
+        <p id="progressMsg" style="color:var(--muted);font-size:13px;">Starting...</p>
+      </section>
+
+      <!-- Result / Editor View -->
+      <section id="resultView" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="result-toolbar">
+          <div class="result-info">
+            <h2 id="resultTitle">document.pdf</h2>
+            <div class="result-stats" id="resultStats"></div>
+          </div>
+          <div class="export-actions">
+            <button class="btn-primary btn-green" id="downloadDocxBtn">⬇ Download Editable Word (.docx)</button>
+            <button class="btn-secondary" id="downloadTxtBtn">TXT</button>
+            <button class="btn-secondary" id="downloadMdBtn">Markdown</button>
+          </div>
+        </div>
+
+        <div class="page-nav">
+          <div class="page-nav-controls">
+            <button class="btn-sm" id="prevPageBtn">◀ Prev</button>
+            <span id="pageIndicator" style="font-size:13px;font-weight:600;">Page 1 / 1</span>
+            <button class="btn-sm" id="nextPageBtn">Next ▶</button>
+            <span id="pageMethodBadge" class="badge ocr">OCR</span>
+          </div>
+          <div class="page-nav-controls">
+            <button class="btn-sm" id="addBlockBtn">+ Add Paragraph</button>
+            <button class="btn-primary" style="padding:7px 14px;font-size:12px;" id="savePageBtn">💾 Save Page Edits</button>
+          </div>
+        </div>
+
+        <div class="split-view">
+          <div class="pane">
+            <div class="pane-head">
+              <span>Original PDF Page</span>
+              <span id="pageSizeMeta"></span>
+            </div>
+            <div class="preview-body">
+              <img id="pagePreviewImg" alt="Original page preview" />
+            </div>
+          </div>
+          <div class="pane">
+            <div class="pane-head">
+              <span>Extracted Editable Text (Click to Edit)</span>
+              <span id="pageCharMeta"></span>
+            </div>
+            <div class="editor-body" id="blocksContainer"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const state = {
+      jobs: [],
+      activeJobId: null,
+      activeJob: null,
+      currentPageIdx: 0,
+      pollTimer: null,
+      capabilities: null,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, isError = false) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.className = "toast" + (isError ? " error" : "");
+      setTimeout(() => t.classList.add("hidden"), 3200);
+    }
+
+    function showView(view) {
+      $("uploadView").classList.toggle("hidden", view !== "upload");
+      $("progressView").classList.toggle("hidden", view !== "progress");
+      $("resultView").classList.toggle("hidden", view !== "result");
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        state.capabilities = data.capabilities;
+
+        const engineSelect = $("engineSelect");
+        engineSelect.innerHTML = "";
+        const caps = data.capabilities;
+        if (caps.gemini.available && caps.gemini.has_env_key) {
+          engineSelect.innerHTML += `<option value="gemini" selected>Google Gemini Vision (.env Key Loaded — Exact Layout Replica, All Languages & Urdu)</option>`;
+        }
+        if (caps.windows_ocr.available) {
+          engineSelect.innerHTML += `<option value="windows_ocr">Windows Native OCR (Offline, English Built-in)</option>`;
+        }
+        if (caps.rapidocr.available) {
+          engineSelect.innerHTML += `<option value="rapidocr">RapidOCR / PaddleOCR ONNX (Offline)</option>`;
+        }
+        if (caps.gemini.available && !caps.gemini.has_env_key) {
+          engineSelect.innerHTML += `<option value="gemini">Google Gemini Vision (Exact Layout Replica — Paste API Key)</option>`;
+        }
+        $("geminiKeyWrap").classList.toggle("hidden", engineSelect.value !== "gemini" || caps.gemini.has_env_key);
+
+        const langSelect = $("langSelect");
+        const langs = caps.windows_ocr.languages || [];
+        if (langs.length > 0) {
+          langSelect.innerHTML = langs
+            .map((l) => `<option value="${l.tag}">${l.name} (${l.tag})</option>`)
+            .join("");
+        }
+
+        const readyNames = [];
+        if (caps.windows_ocr.available) readyNames.push("Windows OCR");
+        if (caps.rapidocr.available) readyNames.push("RapidOCR");
+        if (caps.gemini.available) readyNames.push("Gemini");
+        $("enginePill").innerHTML = `<span class="dot"></span> Ready: ${readyNames.join(" · ") || "None"}`;
+      } catch (err) {
+        $("enginePill").textContent = "Server offline";
+      }
+    }
+
+    $("engineSelect").addEventListener("change", () => {
+      const hasEnvKey = state.capabilities && state.capabilities.gemini && state.capabilities.gemini.has_env_key;
+      $("geminiKeyWrap").classList.toggle("hidden", $("engineSelect").value !== "gemini" || hasEnvKey);
+    });
+
+    async function loadJobs() {
+      try {
+        const res = await fetch("/api/jobs");
+        const data = await res.json();
+        state.jobs = data.jobs || [];
+        renderJobList();
+      } catch (e) {}
+    }
+
+    function renderJobList() {
+      const container = $("jobList");
+      if (!state.jobs.length) {
+        container.innerHTML = `<div style="color:var(--muted);font-size:12px;">No conversions yet. Upload a PDF to begin.</div>`;
+        return;
+      }
+      container.innerHTML = state.jobs
+        .map((j) => {
+          const active = j.id === state.activeJobId ? "active" : "";
+          const pagesStr = j.page_count ? `${j.page_count}p · ${j.word_count.toLocaleString()} words` : j.message || "";
+          return `
+            <div class="job-card ${active}" onclick="openJob('${j.id}')">
+              <div class="job-title" title="${escapeHtml(j.filename)}">${escapeHtml(j.filename)}</div>
+              <button class="job-del" title="Delete" onclick="event.stopPropagation(); deleteJob('${j.id}')">✕</button>
+              <div class="job-meta">
+                <span class="badge ${j.status}">${j.status}</span>
+                <span>${escapeHtml(pagesStr)}</span>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    async function uploadFiles(files) {
+      if (!files || !files.length) return;
+      let lastJobId = null;
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("mode", $("modeSelect").value);
+        fd.append("ocr_engine", $("engineSelect").value);
+        fd.append("language", $("langSelect").value);
+        fd.append("dpi", $("dpiSelect").value);
+        fd.append("enhance_scan", $("enhanceCheck").checked);
+        fd.append("deskew", $("deskewCheck").checked);
+        const gKey = $("geminiKeyInput").value.trim();
+        if (gKey) fd.append("gemini_api_key", gKey);
+
+        try {
+          const res = await fetch("/api/convert", { method: "POST", body: fd });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.detail || "Upload failed", true);
+            continue;
+          }
+          lastJobId = data.job_id;
+        } catch (err) {
+          showToast("Upload failed: " + err.message, true);
+        }
+      }
+      await loadJobs();
+      if (lastJobId) openJob(lastJobId);
+    }
+
+    async function openJob(jobId) {
+      state.activeJobId = jobId;
+      state.currentPageIdx = 0;
+      clearInterval(state.pollTimer);
+      renderJobList();
+
+      const res = await fetch(`/api/jobs/${jobId}`);
+      if (!res.ok) return;
+      const job = await res.json();
+      state.activeJob = job;
+
+      if (job.status === "queued" || job.status === "processing") {
+        showView("progress");
+        $("progressTitle").textContent = `Converting ${job.filename}`;
+        $("progressBar").style.width = `${job.progress || 5}%`;
+        $("progressMsg").textContent = job.message || "Processing...";
+        state.pollTimer = setInterval(() => pollJob(jobId), 800);
+      } else if (job.status === "completed") {
+        renderResult(job);
+      } else {
+        showView("progress");
+        $("progressTitle").textContent = `Failed: ${job.filename}`;
+        $("progressBar").style.width = "100%";
+        $("progressMsg").textContent = job.error || "Unknown error occurred.";
+      }
+    }
+
+    async function pollJob(jobId) {
+      try {
+        const res = await fetch(`/api/jobs/${jobId}`);
+        if (!res.ok) return;
+        const job = await res.json();
+        state.activeJob = job;
+        $("progressBar").style.width = `${job.progress || 5}%`;
+        $("progressMsg").textContent = job.message || "Processing...";
+        if (job.status === "completed") {
+          clearInterval(state.pollTimer);
+          await loadJobs();
+          renderResult(job);
+          showToast("Conversion complete! Ready to download editable Word (.docx).");
+        } else if (job.status === "failed") {
+          clearInterval(state.pollTimer);
+          await loadJobs();
+          $("progressTitle").textContent = `Failed: ${job.filename}`;
+          $("progressMsg").textContent = job.error || "Conversion failed.";
+          showToast(job.error || "Conversion failed", true);
+        }
+      } catch (e) {}
+    }
+
+    function renderResult(job) {
+      showView("result");
+      $("resultTitle").textContent = job.filename;
+      $("resultStats").innerHTML = `
+        <span><strong>${job.page_count}</strong> page(s)</span>
+        <span>·</span>
+        <span><strong>${(job.word_count || 0).toLocaleString()}</strong> editable words</span>
+        <span>·</span>
+        <span class="badge ocr">${job.ocr_pages || 0} OCR</span>
+        <span class="badge digital">${job.digital_pages || 0} Digital</span>
+        ${job.elapsed_seconds ? `<span>· ${job.elapsed_seconds}s</span>` : ""}
+      `;
+      renderCurrentPage();
+    }
+
+    function renderCurrentPage() {
+      const job = state.activeJob;
+      if (!job || !job.pages || !job.pages.length) return;
+      const page = job.pages[state.currentPageIdx];
+      $("pageIndicator").textContent = `Page ${page.page_number} / ${job.pages.length}`;
+      $("prevPageBtn").disabled = state.currentPageIdx === 0;
+      $("nextPageBtn").disabled = state.currentPageIdx >= job.pages.length - 1;
+
+      const isOcr = page.method_used !== "digital";
+      const badge = $("pageMethodBadge");
+      badge.className = "badge " + (isOcr ? "ocr" : "digital");
+      badge.textContent = isOcr ? `OCR (${page.method_used})` : "Digital Text";
+
+      $("pageSizeMeta").textContent = `${Math.round(page.width)} × ${Math.round(page.height)} pt`;
+      $("pageCharMeta").textContent = `${(page.char_count || 0).toLocaleString()} chars`;
+      $("pagePreviewImg").src = `/api/jobs/${job.id}/page_image/${page.preview_image}`;
+
+      const container = $("blocksContainer");
+      const blocks = page.blocks || [];
+      if (!blocks.length) {
+        container.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:12px;">No text detected on this page. Click "+ Add Paragraph" to type manually.</div>`;
+        return;
+      }
+
+      container.innerHTML = blocks
+        .map((blk, i) => {
+          if (blk.kind === "spacer") {
+            return `
+              <div class="block-item" data-idx="${i}">
+                <div class="block-bar">
+                  <select class="blk-kind">
+                    <option value="spacer" selected>Vertical Space (${Math.round(blk.height_pt || 16)}pt)</option>
+                  </select>
+                  <button class="btn-sm" onclick="removeBlock(${i})">Delete</button>
+                </div>
+              </div>
+            `;
+          }
+          if (blk.kind === "table" || blk.kind === "layout_grid") {
+            const cellText = (c) => (c && typeof c === "object" ? (c.text || "") : String(c || ""));
+            const tableText = (blk.rows || []).map((r) => r.map(cellText).join(" | ")).join("\n");
+            const isRtl = /[\u0600-\u06FF\u0750-\u077F]/.test(tableText);
+            return `
+              <div class="block-item" data-idx="${i}">
+                <div class="block-bar">
+                  <select class="blk-kind">
+                    <option value="layout_grid" ${blk.kind === "layout_grid" ? "selected" : ""}>Layout Grid (Borderless)</option>
+                    <option value="table" ${blk.kind === "table" ? "selected" : ""}>Table (Bordered)</option>
+                    <option value="paragraph">Paragraph</option>
+                  </select>
+                  <button class="btn-sm" onclick="removeBlock(${i})">Delete</button>
+                </div>
+                <textarea class="block-textarea" dir="${isRtl ? "rtl" : "ltr"}" rows="${Math.max(3, (blk.rows || []).length + 1)}">${escapeHtml(tableText)}</textarea>
+              </div>
+            `;
+          }
+          const rows = Math.max(2, Math.min(10, Math.ceil((blk.text || "").length / 75)));
+          const isRtl = /[\u0600-\u06FF\u0750-\u077F]/.test(blk.text || "");
+          return `
+            <div class="block-item" data-idx="${i}">
+              <div class="block-bar">
+                <select class="blk-kind">
+                  <option value="heading1" ${blk.kind === "heading1" ? "selected" : ""}>Heading 1</option>
+                  <option value="heading2" ${blk.kind === "heading2" ? "selected" : ""}>Heading 2</option>
+                  <option value="paragraph" ${blk.kind === "paragraph" ? "selected" : ""}>Paragraph</option>
+                  <option value="list_item" ${blk.kind === "list_item" ? "selected" : ""}>List Item</option>
+                </select>
+                <button class="btn-sm" onclick="removeBlock(${i})">Delete</button>
+              </div>
+              <textarea class="block-textarea ${blk.kind}" dir="${isRtl ? "rtl" : "ltr"}" rows="${rows}">${escapeHtml(blk.text)}</textarea>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function collectBlocksFromDOM() {
+      const page = state.activeJob && state.activeJob.pages ? state.activeJob.pages[state.currentPageIdx] : null;
+      const origBlocks = (page && page.blocks) || [];
+      const items = document.querySelectorAll("#blocksContainer .block-item");
+      const out = [];
+      items.forEach((el) => {
+        const idx = parseInt(el.dataset.idx, 10);
+        const orig = origBlocks[idx] || {};
+        const kind = el.querySelector(".blk-kind").value;
+        if (kind === "spacer") {
+          out.push({ ...orig, kind: "spacer" });
+          return;
+        }
+        const val = el.querySelector(".block-textarea").value;
+        if (kind === "table" || kind === "layout_grid") {
+          const origRows = orig.rows || [];
+          const rows = val
+            .split("\n")
+            .map((line, rIdx) => {
+              const cells = line.split("|").map((c) => c.trim());
+              return cells.map((txt, cIdx) => {
+                const origCell = origRows[rIdx] && origRows[rIdx][cIdx];
+                if (origCell && typeof origCell === "object") {
+                  return { ...origCell, text: txt };
+                }
+                return txt;
+              });
+            })
+            .filter((r) => r.some((c) => (typeof c === "object" ? c.text : c).length > 0));
+          out.push({ ...orig, kind, text: "", rows, bordered: kind === "table" });
+        } else {
+          // If text changed, clear inline runs so edited text is used while keeping paragraph formatting
+          const textChanged = val !== (orig.text || "");
+          out.push({ ...orig, kind, text: val, runs: textChanged ? [] : (orig.runs || []), rows: [] });
+        }
+      });
+      return out;
+    }
+
+    function removeBlock(idx) {
+      const page = state.activeJob.pages[state.currentPageIdx];
+      page.blocks = collectBlocksFromDOM();
+      page.blocks.splice(idx, 1);
+      renderCurrentPage();
+    }
+
+    $("addBlockBtn").addEventListener("click", () => {
+      const page = state.activeJob.pages[state.currentPageIdx];
+      page.blocks = collectBlocksFromDOM();
+      page.blocks.push({ kind: "paragraph", text: "", rows: [] });
+      renderCurrentPage();
+    });
+
+    $("savePageBtn").addEventListener("click", async () => {
+      if (!state.activeJob) return;
+      const page = state.activeJob.pages[state.currentPageIdx];
+      const blocks = collectBlocksFromDOM();
+      const res = await fetch(`/api/jobs/${state.activeJob.id}/pages/${page.page_number}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ blocks }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        state.activeJob.pages[state.currentPageIdx] = data.page;
+        state.activeJob.word_count = data.word_count;
+        renderResult(state.activeJob);
+        showToast("Page edits saved! Your .docx download will include these edits.");
+      } else {
+        showToast("Failed to save edits", true);
+      }
+    });
+
+    $("prevPageBtn").addEventListener("click", () => {
+      if (state.currentPageIdx > 0) {
+        state.currentPageIdx--;
+        renderCurrentPage();
+      }
+    });
+    $("nextPageBtn").addEventListener("click", () => {
+      if (state.activeJob && state.currentPageIdx < state.activeJob.pages.length - 1) {
+        state.currentPageIdx++;
+        renderCurrentPage();
+      }
+    });
+
+    function triggerDownload(fmt) {
+      if (!state.activeJob) return;
+      const pb = $("pageBreaksCheck").checked ? "true" : "false";
+      window.location.href = `/api/jobs/${state.activeJob.id}/export/${fmt}?page_breaks=${pb}`;
+    }
+
+    $("downloadDocxBtn").addEventListener("click", () => triggerDownload("docx"));
+    $("downloadTxtBtn").addEventListener("click", () => triggerDownload("txt"));
+    $("downloadMdBtn").addEventListener("click", () => triggerDownload("md"));
+
+    async function deleteJob(jobId) {
+      await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
+      if (state.activeJobId === jobId) {
+        state.activeJobId = null;
+        state.activeJob = null;
+        clearInterval(state.pollTimer);
+        showView("upload");
+      }
+      await loadJobs();
+    }
+
+    $("newUploadBtn").addEventListener("click", () => {
+      state.activeJobId = null;
+      clearInterval(state.pollTimer);
+      renderJobList();
+      showView("upload");
+    });
+
+    // Dropzone interactions
+    const dz = $("dropzone");
+    const fi = $("fileInput");
+    $("chooseFileBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      fi.click();
+    });
+    dz.addEventListener("click", () => fi.click());
+    fi.addEventListener("change", () => {
+      uploadFiles(fi.files);
+      fi.value = "";
+    });
+    dz.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dz.classList.add("dragover");
+    });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      uploadFiles(e.dataTransfer.files);
+    });
+
+    // Boot
+    loadHealth();
+    loadJobs();
+  </script>
+</body>
+</html>

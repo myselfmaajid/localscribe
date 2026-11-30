@@ -365,6 +365,37 @@ async def download_pdf(
     )
 
 
+@app.get("/api/jobs/{job_id}/cover.{fmt}")
+async def download_cover(job_id: str, fmt: str) -> Response:
+    if fmt not in ("docx", "pdf"):
+        raise HTTPException(status_code=404, detail="Use cover.docx or cover.pdf")
+    with _JOBS_LOCK:
+        job = _JOBS.get(job_id)
+    if not job or job.get("status") != "completed":
+        raise HTTPException(status_code=404, detail="Completed job not found")
+    from fastapi.concurrency import run_in_threadpool
+    from .cover_generator import build_cover_docx, docx_bytes_to_pdf_bytes
+
+    try:
+        docx_bytes, stem = await run_in_threadpool(build_cover_docx, job)
+        if fmt == "docx":
+            return Response(
+                content=docx_bytes,
+                media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                headers={"Content-Disposition": f'attachment; filename="{stem}_Cover.docx"'},
+            )
+        pdf_bytes = await run_in_threadpool(docx_bytes_to_pdf_bytes, docx_bytes)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{stem}_Cover.pdf"'},
+        )
+    except Exception as exc:
+        log_diagnostic_event(level="ERROR", subsystem="server", provider="cover_generator",
+                             message=f"{type(exc).__name__}: {str(exc)[:300]}", job_id=job_id)
+        raise HTTPException(status_code=500, detail=f"Cover generation failed: {type(exc).__name__}")
+
+
 @app.get("/api/jobs/{job_id}/report.html")
 async def download_html(
     job_id: str,
