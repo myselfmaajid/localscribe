@@ -552,19 +552,22 @@ def _score_candidates_in_context(
     contexts: Optional[List[Tuple[str, str]]] = None,
     fast_rank_only: bool = False,
 ) -> List[float]:
-    """Score candidate rewrites inside their surrounding paragraph window (~150-200 words)."""
+    """Score candidate rewrites inside their surrounding paragraph window (~150-200 words) using GPTTrace ONNX primary."""
     if not candidates:
         return []
     from .ai_detector import (
         FAKESPOT_ROBERTA_MODEL,
         _compute_stylometry_sentence,
         _load_causal_lm,
+        _load_gpttrace_onnx,
         _load_seq_classifier,
         _score_causal_lm_window,
+        _score_gpttrace_onnx_windows,
         _score_seq_windows,
     )
 
-    b_fake = _load_seq_classifier(FAKESPOT_ROBERTA_MODEL)
+    b_gpt = _load_gpttrace_onnx()
+    b_fake = None if b_gpt is not None else _load_seq_classifier(FAKESPOT_ROBERTA_MODEL)
     lm_bundle = _load_causal_lm()
 
     framed_windows: List[str] = []
@@ -575,7 +578,13 @@ def _score_candidates_in_context(
         framed_windows.append(framed)
         has_real_ctx.append(len(framed.split()) >= 75)
 
-    sf_list = _score_seq_windows(framed_windows, b_fake) if b_fake else [0.12] * len(candidates)
+    if b_gpt is not None:
+        sf_list = _score_gpttrace_onnx_windows(framed_windows, b_gpt)
+    elif b_fake is not None:
+        sf_list = _score_seq_windows(framed_windows, b_fake)
+    else:
+        sf_list = [0.12] * len(candidates)
+
     scores: List[float] = []
     for idx, (c_txt, w_txt, sf) in enumerate(zip(candidates, framed_windows, sf_list)):
         n_eff = sf if has_real_ctx[idx] else (sf * 0.55)
@@ -640,8 +649,19 @@ def humanize_single_sentence(
 
     ctxs = [(context_before, context_after)] * len(candidates)
     sc_list = _score_candidates_in_context([c[0] for c in candidates], contexts=ctxs)
-    ranked = sorted(zip(sc_list, candidates), key=lambda x: x[0])
-    best_sc, (best_rw, best_nt) = ranked[0]
+    if reason in ("plagiarism", "both") and matched_source_excerpt:
+        from .anti_plagiarism import check_paraphrase_overlap
+
+        adjusted = []
+        for ai_sc, (rw_txt, nt_txt) in zip(sc_list, candidates):
+            ov = check_paraphrase_overlap(rw_txt, matched_source_excerpt)
+            ov_penalty = 0.0 if ov["passes_wqu_3word_rule"] else (18.0 + 4.0 * max(0, ov["max_consecutive_words"] - 3))
+            adjusted.append((ai_sc + ov_penalty, ai_sc, (rw_txt, nt_txt)))
+        adjusted.sort(key=lambda x: x[0])
+        _, best_sc, (best_rw, best_nt) = adjusted[0]
+    else:
+        ranked = sorted(zip(sc_list, candidates), key=lambda x: x[0])
+        best_sc, (best_rw, best_nt) = ranked[0]
 
     return {
         "original": sentence_text,
@@ -906,8 +926,10 @@ def insert_citation_into_job(
     job: Dict[str, Any],
     sentence_id: int,
     style: str = "auto",
+    use_sandwich: bool = False,
 ) -> Dict[str, Any]:
-    """Insert an accurate in-text citation into an uncited matched sentence & append reference entry."""
+    """Insert an accurate in-text citation (or WQU Citation Sandwich) into an uncited matched sentence & append reference entry."""
+    from .anti_plagiarism import build_citation_sandwich
     from .plagiarism_engine import build_citation_suggestions
 
     doc = job.get("document") or {}
@@ -925,7 +947,14 @@ def insert_citation_into_job(
     full_txt = " ".join(s["text"] for s in sents[:60])
     if style == "auto":
         vancouver_hits = len(re.findall(r"\[\d+(?:[,\-–]\d+)*\]", full_txt))
-        style = "vancouver" if vancouver_hits >= 3 else "apa"
+        mla_hits = len(re.findall(r"\([A-Z][A-Za-z\-.'&]+(?:\s+et\s+al\.|\s+and\s+[A-Z][A-Za-z\-.'&]+)?\s+\d+\)", full_txt))
+        if vancouver_hits >= 3:
+            style = "vancouver"
+        elif mla_hits >= 2:
+            style = "mla"
+        else:
+            style = "apa"
+    style = style.lower()
 
     ref_sents = [s for s in sents if s.get("section") == "reference"]
     next_ref_num = len(ref_sents) + 1
@@ -937,11 +966,22 @@ def insert_citation_into_job(
         ref_number=next_ref_num,
     )
 
-    inline_tag = sug["vancouver_inline"] if style == "vancouver" else sug["apa_inline"]
-    ref_entry = sug["vancouver_reference"] if style == "vancouver" else sug["apa_reference"]
+    inline_key = f"{style}_inline"
+    ref_key = f"{style}_reference"
+    inline_tag = sug.get(inline_key) or sug["apa_inline"]
+    ref_entry = sug.get(ref_key) or sug["apa_reference"]
 
     cur_txt = s_obj["text"].rstrip()
-    if cur_txt.endswith((".", "!", "?")):
+    if use_sandwich:
+        updated_sent = build_citation_sandwich(
+            paraphrased_text=cur_txt,
+            authors=src.get("authors"),
+            year=src.get("year"),
+            organization=src.get("title", "Source").split(":")[0][:32] if not src.get("authors") else None,
+            style=style,
+            ref_number=next_ref_num,
+        )
+    elif cur_txt.endswith((".", "!", "?")):
         updated_sent = f"{cur_txt[:-1]} {inline_tag}{cur_txt[-1]}"
     else:
         updated_sent = f"{cur_txt} {inline_tag}."

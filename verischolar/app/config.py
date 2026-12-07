@@ -1,6 +1,6 @@
 """
 Environment & API Configuration Loader for VeriScholar v3.
-Automatically reads turnitin/.env and parent workspace .env without ever logging secrets.
+Automatically reads project .env (beside start_verischolar.bat) first, then parent workspace .env, without ever logging secrets.
 """
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ def _parse_env_file(path: Path) -> Dict[str, str]:
 
 
 def load_env_defaults() -> None:
-    """Populate os.environ from workspace/.env and turnitin/.env if not already set."""
-    for candidate in (WORKSPACE_DIR / ".env", PROJECT_DIR / ".env"):
+    """Populate os.environ from project .env (beside start_verischolar.bat) first, then workspace/.env."""
+    for candidate in (PROJECT_DIR / ".env", WORKSPACE_DIR / ".env"):
         for k, v in _parse_env_file(candidate).items():
             if k not in os.environ or not os.environ[k].strip():
                 os.environ[k] = v

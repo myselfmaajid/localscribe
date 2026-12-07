@@ -30,8 +30,6 @@ from urllib.parse import parse_qs, quote_plus, unquote, urljoin, urlparse
 import httpx
 import pymupdf
 from bs4 import BeautifulSoup
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 
 from .config import (
     get_core_api_key,
@@ -65,6 +63,8 @@ _BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHT
 _IN_TEXT_CITATION_RE = re.compile(
     r"(?:\[\s*\d+(?:\s*[,;\-–]\s*\d+)*\s*\]|"
     r"\([A-Z][A-Za-z\-&\s.,]{1,45},?\s*(?:19|20)\d{2}[a-z]?(?:;\s*[^)]{3,40})?\)|"
+    r"\((?!(?:Figure|Fig\.|Table|Section|Sec\.|Chapter|Ch\.|Equation|Eq\.|Appendix|Step|Phase|Case|Group|Model|Part|Page|Slide|Line|Item|Version|Grade|Stage|Level|Experiment|Study|Trial|Week|Day|Month|Year|Class|Test|Score|Rate)\b)"
+    r"[A-Z][A-Za-z\-.'&]+(?:\s+(?:and\s+[A-Z][A-Za-z\-.'&]+|et\s+al\.|[A-Z][A-Za-z\-.'&]+|[A-Za-z.]{2,})){0,5}\s+\d+(?:[\-–]\d+)?\)|"
     r"\bet\s+al\.\s*\(?(?:19|20)\d{2}\)?)"
 )
 _QUOTE_MARKS_RE = re.compile(r'["“][^"”]{12,}["”]')
@@ -101,8 +101,36 @@ class SentenceMatch:
         return asdict(self)
 
 
+_UK_US_NORM = (
+    ("anaesthe", "anesthe"),
+    ("haemo", "hemo"),
+    ("haema", "hema"),
+    ("paediat", "pediat"),
+    ("oedema", "edema"),
+    ("tumour", "tumor"),
+    ("behaviour", "behavior"),
+    ("colour", "color"),
+    ("favour", "favor"),
+    ("centre", "center"),
+    ("analyse", "analyze"),
+)
+
+
+def _normalize_token(tok: str) -> str:
+    for uk, us in _UK_US_NORM:
+        if tok.startswith(uk):
+            tok = us + tok[len(uk) :]
+    if len(tok) > 5 and tok.endswith("ised"):
+        tok = tok[:-4] + "ized"
+    elif len(tok) > 6 and tok.endswith("ising"):
+        tok = tok[:-5] + "izing"
+    elif len(tok) > 8 and tok.endswith("isation"):
+        tok = tok[:-7] + "ization"
+    return tok
+
+
 def _tokenize(text: str) -> List[str]:
-    return re.findall(r"[a-z0-9]+", text.lower())
+    return [_normalize_token(t) for t in re.findall(r"[a-z0-9]+", text.lower())]
 
 
 def _strip_html(raw: str) -> str:
@@ -119,38 +147,19 @@ def build_citation_suggestions(
     year: Optional[str] = None,
     url: str = "",
     ref_number: int = 1,
+    page: Optional[str] = None,
 ) -> Dict[str, str]:
-    """Build accurate, ready-to-insert APA 7th and Vancouver citations from source metadata."""
-    clean_title = (title or "Online Source").strip().rstrip(".")
-    yr = (year or "").strip()
-    if not yr or not yr.isdigit():
-        m_yr = re.search(r"\b(19\d{2}|20\d{2})\b", f"{title} {url}")
-        yr = m_yr.group(1) if m_yr else "n.d."
+    """Build accurate, ready-to-insert MLA 9th, APA 7th, Vancouver, and Chicago citations from source metadata."""
+    from .anti_plagiarism import format_all_citations
 
-    auth_raw = (authors or "").strip()
-    if auth_raw:
-        first_author = auth_raw.split(",")[0].strip().split()[0].strip()
-        has_et_al = ("," in auth_raw) or ("et al" in auth_raw.lower())
-        apa_inline = f"({first_author} et al., {yr})" if has_et_al else f"({first_author}, {yr})"
-        apa_ref = f"{auth_raw}. ({yr}). {clean_title}. {url}".strip()
-        van_ref = f"{ref_number}. {auth_raw}. {clean_title}. {yr}. Available from: {url}".strip()
-    else:
-        # Derive clean organization / domain author when person author is absent
-        org = clean_title.split(":")[0].strip() if ":" in clean_title and len(clean_title.split(":")[0]) < 35 else ""
-        if not org and url.startswith("http"):
-            netloc = urlparse(url).netloc.replace("www.", "")
-            org = netloc.split(".")[0].upper() if len(netloc.split(".")[0]) <= 5 else netloc.split(".")[0].capitalize()
-        org = org or "Source"
-        apa_inline = f"({org}, {yr})"
-        apa_ref = f"{org}. ({yr}). {clean_title}. {url}".strip()
-        van_ref = f"{ref_number}. {org}. {clean_title}. {yr}. Available from: {url}".strip()
-
-    return {
-        "apa_inline": apa_inline,
-        "apa_reference": apa_ref,
-        "vancouver_inline": f"[{ref_number}]",
-        "vancouver_reference": van_ref,
-    }
+    return format_all_citations(
+        title=title,
+        authors=authors,
+        year=year,
+        url=url,
+        ref_number=ref_number,
+        page=page,
+    )
 
 
 def _classify_citation_group(sentence_text: str) -> str:
@@ -1033,6 +1042,11 @@ def _find_exact_overlap_shingles(
             for pos in range(i, i + k):
                 matched_mask[pos] = True
 
+    # Bridge 1-word gaps (e.g. a single swapped synonym/article inside a copied clause)
+    for i in range(1, n - 1):
+        if not matched_mask[i] and matched_mask[i - 1] and matched_mask[i + 1]:
+            matched_mask[i] = True
+
     total_matched = 0
     phrases: List[str] = []
     idx = 0
@@ -1042,12 +1056,14 @@ def _find_exact_overlap_shingles(
             while idx < n and matched_mask[idx]:
                 idx += 1
             span_len = idx - start
-            if span_len >= min_match_words:
+            if span_len >= max(4, min_match_words - 1):
                 total_matched += span_len
                 phrases.append(" ".join(sent_tokens[start:idx]))
         else:
             idx += 1
 
+    if total_matched < min_match_words:
+        return 0, []
     return total_matched, phrases
 
 
@@ -1087,7 +1103,7 @@ def analyze_plagiarism(
     exclude_references: bool = True,
     exclude_quotes: bool = True,
     min_match_words: int = 6,
-    max_queries: int = 16,
+    max_queries: int = 28,
     progress_cb: Optional[Callable[[int, str], None]] = None,
 ) -> Dict[str, Any]:
     def _progress(pct: int, msg: str) -> None:
@@ -1141,7 +1157,8 @@ def analyze_plagiarism(
     if local_sources:
         providers_used.append(f"Local Library ({len(local_sources)} docs)")
 
-    queries = _extract_search_queries(active_sentences, max_queries=max_queries)
+    effective_queries = min(72, max(max_queries, len(active_sentences) // 5))
+    queries = _extract_search_queries(active_sentences, max_queries=effective_queries)
     g_key = get_gemini_api_key(gemini_api_key)
     serper_key = get_serper_api_key()
     tavily_key = get_tavily_api_key()
@@ -1218,8 +1235,10 @@ def analyze_plagiarism(
                     if not web_found_for_q:
                         if searxng_url:
                             gathered.extend(_search_searxng(client, f'"{phrase_text}"', searxng_url))
-                        elif q_idx % 2 == 0:
+                        else:
                             gathered.extend(_search_duckduckgo(client, kw_text))
+                            if q_idx % 2 == 0 and phrase_text:
+                                gathered.extend(_search_duckduckgo(client, f'"{phrase_text}"'))
             return gathered
 
         with ThreadPoolExecutor(max_workers=6) as pool:
@@ -1262,14 +1281,18 @@ def analyze_plagiarism(
             providers_used.append(f"Google Search Grounding ({len(google_srcs)} hits)")
 
     # 4. Full-Text Enrichment: Download HTML webpages (+ embedded report PDFs!), Direct PDFs, & PMC Full-Text XML!
-    docref_targets = [c for c in candidate_map.values() if c.source_id.startswith("docref:")][:8]
+    docref_targets = [c for c in candidate_map.values() if c.source_id.startswith("docref:")][:10]
     serper_tavily_targets = [
         c for c in candidate_map.values()
         if c.source_id.startswith(("serper:", "tavily:", "google:")) and len(c.text) < 3000
-    ][:14]
-    web_targets = [c for c in candidate_map.values() if c.source_id.startswith(("web:", "searx:"))][:6]
-    pmc_targets = [c for c in candidate_map.values() if c.pmcid][:5]
-    enrich_targets = docref_targets + serper_tavily_targets + web_targets
+    ][:60]
+    web_targets = [c for c in candidate_map.values() if c.source_id.startswith(("web:", "searx:")) and len(c.text) < 3000][:16]
+    oa_targets = [
+        c for c in candidate_map.values()
+        if c.url.startswith("http") and not c.source_id.startswith(("docref:", "serper:", "tavily:", "google:", "web:", "searx:")) and len(c.text) < 2500
+    ][:25]
+    pmc_targets = [c for c in candidate_map.values() if c.pmcid][:18]
+    enrich_targets = docref_targets + serper_tavily_targets + web_targets + oa_targets
 
     if enrich_targets or pmc_targets:
         _progress(84, f"Fetching full text of {len(enrich_targets)} Web/PDF URLs & {len(pmc_targets)} PMC articles...")
@@ -1283,13 +1306,13 @@ def analyze_plagiarism(
             with httpx.Client(headers={"User-Agent": _USER_AGENT}, follow_redirects=True) as cl:
                 return c.source_id, _fetch_pmc_fulltext(cl, c.pmcid or "")
 
-        # Hard 30-second total wall-clock budget for URL enrichment so slow servers never stall a scan
-        pool = ThreadPoolExecutor(max_workers=8)
+        # Hard 45-second total wall-clock budget for URL enrichment so slow servers never stall a scan
+        pool = ThreadPoolExecutor(max_workers=16)
         try:
             web_futs = {pool.submit(_enrich_web, c): c.source_id for c in enrich_targets}
             pmc_futs = {pool.submit(_enrich_pmc, c): c.source_id for c in pmc_targets}
             try:
-                for fut in as_completed(list(web_futs.keys()) + list(pmc_futs.keys()), timeout=30.0):
+                for fut in as_completed(list(web_futs.keys()) + list(pmc_futs.keys()), timeout=45.0):
                     try:
                         if fut in web_futs:
                             sid, final_url, full_txt = fut.result(timeout=0.1)
@@ -1348,6 +1371,9 @@ def analyze_plagiarism(
     sent_texts = [s.text for s in active_sentences]
     cand_texts = [c.text for c in candidates]
 
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
+
     vectorizer = TfidfVectorizer(
         ngram_range=(1, 2),
         stop_words="english",
@@ -1359,27 +1385,33 @@ def analyze_plagiarism(
     cand_vecs = tfidf_matrix[len(sent_texts) :]
     sim_matrix = cosine_similarity(sent_vecs, cand_vecs)
 
-    # Build Turnitin-style O(1) 5-gram shingle sets for EVERY candidate (blazing fast even on 250-page PDFs!)
-    shingle_k = 5
+    # Build Turnitin-style O(1) 4-gram shingle sets for EVERY candidate (catches 6+ word spans even with 1 swapped word)
+    shingle_k = 4
     cand_shingles_list = [_build_shingle_set(_tokenize(c.text), k=shingle_k) for c in candidates]
+    cand_content_sets = [set(_tokenize(c.text)) - _STOPWORDS for c in candidates]
     raw_matches: List[Tuple[SentenceUnit, CandidateSource, str, float, int, List[str], str]] = []
 
     for s_idx, sent in enumerate(active_sentences):
         s_tokens = _tokenize(sent.text)
         if len(s_tokens) < min_match_words:
             continue
+        s_content = set(s_tokens) - _STOPWORDS
 
         row_sims = sim_matrix[s_idx]
-        top_tfidf = set(int(x) for x in row_sims.argsort()[::-1][:10])
+        top_tfidf = set(int(x) for x in row_sims.argsort()[::-1][:12])
         best_match = None
 
         # Exact shingle pass across ALL candidates (O(len(sent)) per candidate — catches matches even in 400-page PDFs!)
+        eff_min_exact = 5 if min_match_words <= 6 else min_match_words
         for c_idx, cand in enumerate(candidates):
             exact_words, exact_phrases = _find_exact_overlap_shingles(
-                s_tokens, cand_shingles_list[c_idx], k=shingle_k, min_match_words=min_match_words
+                s_tokens, cand_shingles_list[c_idx], k=shingle_k, min_match_words=eff_min_exact
+            )
+            exact_content_hits = len(
+                {t for ph in exact_phrases for t in ph.split() if t not in _STOPWORDS}
             )
             cos_sim = float(row_sims[c_idx])
-            if exact_words >= min_match_words:
+            if exact_words >= min_match_words or (exact_words >= 5 and exact_content_hits >= 3):
                 exact_ratio = exact_words / max(len(s_tokens), 1)
                 score = 1.0 + exact_ratio
                 if best_match is None or score > best_match[0]:
@@ -1392,18 +1424,32 @@ def analyze_plagiarism(
                         exact_phrases,
                         _best_source_excerpt(sent.text, cand.text, exact_phrases),
                     )
-            elif c_idx in top_tfidf and cos_sim >= 0.36 and len(s_tokens) >= 10:
-                est_words = max(min_match_words, int(round(len(s_tokens) * cos_sim)))
-                if best_match is None or cos_sim > best_match[0]:
-                    best_match = (
-                        cos_sim,
-                        cand,
-                        "paraphrase",
-                        round(cos_sim, 3),
-                        est_words,
-                        [],
-                        _best_source_excerpt(sent.text, cand.text),
-                    )
+            elif c_idx in top_tfidf and len(s_tokens) >= 9 and len(s_content) >= 5:
+                # Compare against the best local excerpt of the candidate (avoids full-document TF-IDF dilution)
+                shared_doc = len(s_content & cand_content_sets[c_idx])
+                if shared_doc >= 5 and (cos_sim >= 0.14 or shared_doc / len(s_content) >= 0.42):
+                    excerpt = _best_source_excerpt(sent.text, cand.text)
+                    ex_tokens = _tokenize(excerpt)
+                    ex_content = set(ex_tokens) - _STOPWORDS
+                    shared_ex = len(s_content & ex_content)
+                    # Content-word overlap + bigram overlap on the local excerpt
+                    s_bi = set(zip(s_tokens, s_tokens[1:])) if len(s_tokens) >= 2 else set()
+                    ex_bi = set(zip(ex_tokens, ex_tokens[1:])) if len(ex_tokens) >= 2 else set()
+                    bi_ratio = len(s_bi & ex_bi) / max(len(s_bi), 1)
+                    cont_ratio = shared_ex / max(len(s_content), 1)
+                    local_sim = 0.65 * cont_ratio + 0.35 * bi_ratio
+                    if shared_ex >= 5 and (bi_ratio >= 0.12 or local_sim >= 0.44):
+                        est_words = max(min_match_words, int(round(len(s_tokens) * min(0.95, max(local_sim, cos_sim)))))
+                        if best_match is None or local_sim > best_match[0]:
+                            best_match = (
+                                local_sim,
+                                cand,
+                                "paraphrase",
+                                round(max(local_sim, cos_sim), 3),
+                                est_words,
+                                [],
+                                excerpt,
+                            )
 
         if best_match is not None:
             _, cand, m_type, sim_val, m_words, phrases, excerpt = best_match

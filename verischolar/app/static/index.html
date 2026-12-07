@@ -458,6 +458,7 @@
     <div>VeriScholar <small>Academic Originality, AI Detection &amp; Humanizer Studio</small></div>
   </div>
   <div class="header-actions">
+    <a href="/humanizer" class="btn btn-magic" title="Open Unlimited StealthWriter-Class AI Humanizer Studio">✨ Stealth Humanizer Studio</a>
     <span id="cloudBadge" class="pill" style="background:#065f46;color:#d1fae5;padding:5px 10px;">✨ Multi-Engine Waterfall Ready</span>
     <button class="btn btn-ghost" onclick="openDiagModal()" title="View live provider health, failover waterfall &amp; structured error logs">🛠️ System Logs</button>
     <button class="btn btn-ghost" onclick="openRefModal()">📚 Reference Files (<span id="refCount">0</span>)</button>
@@ -561,9 +562,15 @@
           <a id="dlBothPdfBtn" class="btn btn-outline btn-sm" target="_blank" title="Download Full Combined PDF Report">⬇ Combined PDF</a>
           <a id="dlDocxBtn" class="btn btn-primary btn-sm" target="_blank" title="Download clean editable Microsoft Word manuscript ready to submit to supervisor/university">⬇ Clean Final .docx</a>
           <a id="dlTrackedDocxBtn" class="btn btn-outline btn-sm" style="border-color:#86efac;background:#f0fdf4;color:#166534;" target="_blank" title="Download Word document with every humanized/updated sentence highlighted in green">⬇ Green Changes .docx</a>
-          <a id="dlCoverDocxBtn" class="btn btn-outline btn-sm" target="_blank" title="Download the custom cover page (Word) filled with this document's details">⬇ Cover Page .docx</a>
-          <a id="dlCoverPdfBtn" class="btn btn-outline btn-sm" target="_blank" title="Download the custom cover page (PDF) filled with this document's details">⬇ Cover Page .pdf</a>
+          <a id="dlCoverDocxBtn" class="btn btn-outline btn-sm" target="_blank" title="Download AI Cover Page (Word) filled with this document's details">⬇ AI Cover .docx</a>
+          <a id="dlCoverPdfBtn" class="btn btn-outline btn-sm" target="_blank" title="Download AI Cover Page Report (PDF) filled with this document's details">⬇ AI Cover .pdf</a>
+          <a id="dlSimCoverDocxBtn" class="btn btn-outline btn-sm" target="_blank" title="Download Similarity Integrity Overview Cover (Word) filled with this document's details">⬇ Similarity Cover .docx</a>
+          <a id="dlSimCoverPdfBtn" class="btn btn-outline btn-sm" target="_blank" title="Download Similarity Integrity Overview Report (PDF) filled with this document's details">⬇ Similarity Cover .pdf</a>
           <button class="btn btn-outline btn-sm" style="border-color:#7dd3fc;background:#f0f9ff;color:#0369a1;" onclick="openValidationModal()" title="Run independent multi-detector &amp; factual integrity verification">🔬 Verify Authenticity</button>
+          <button class="btn btn-outline btn-sm" style="border-color:#fbbf24;background:#fffbeb;color:#92400e;" onclick="openAntiPlagAuditModal()" title="WQU Anti-Plagiarism Audit: Source Ratio, Patchwriting, TEAT Balance &amp; Citation Consistency">🛡️ Anti-Plagiarism Audit (WQU + TEAT)</button>
+          <button class="btn btn-outline btn-sm" style="border-color:#a5b4fc;background:#eef2ff;color:#3730a3;" onclick="openAiPolicyModal()" title="WQU Academic AI Policy: Reference Authority, Critical Thinking Depth, Mandatory Citations &amp; Footnote">🤖 AI Policy &amp; Critical Audit (WQU)</button>
+          <button class="btn btn-outline btn-sm" style="border-color:#6ee7b7;background:#ecfdf5;color:#065f46;" onclick="openWritingAuditModal()" title="WQU Writing Guide: Intro/Conclusion, Headings Rule of 2, Active Voice, US Spelling &amp; Mechanics">✍️ Writing Style Audit (WQU)</button>
+          <a id="openInHumanizerBtn" class="btn btn-magic btn-sm" href="/humanizer" title="Open this document's prose in the Unlimited Stealth Humanizer Studio">✨ Open in Stealth Humanizer</a>
         </div>
       </div>
 
@@ -611,6 +618,39 @@
       <button class="btn btn-outline btn-sm" onclick="document.getElementById('valModal').classList.remove('open')">✕</button>
     </div>
     <div id="valBody" style="font-size:13px;color:#334155;">Running independent multi-engine verification...</div>
+  </div>
+</div>
+
+<!-- WQU Anti-Plagiarism & TEAT Balance Audit Modal -->
+<div class="modal-backdrop" id="antiPlagModal">
+  <div class="modal-card" style="max-width:720px;max-height:86vh;display:flex;flex-direction:column;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3>🛡️ Scholarly Anti-Plagiarism Audit (WQU + TEAT)</h3>
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('antiPlagModal').classList.remove('open')">✕</button>
+    </div>
+    <div id="antiPlagBody" style="font-size:12.5px;color:#334155;overflow-y:auto;padding-right:4px;">Auditing source ratio, patchwriting, TEAT balance &amp; citations...</div>
+  </div>
+</div>
+
+<!-- WQU Academic AI Policy & Critical-Thinking Audit Modal -->
+<div class="modal-backdrop" id="aiPolicyModal">
+  <div class="modal-card" style="max-width:780px;max-height:88vh;display:flex;flex-direction:column;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3>🤖 WQU Academic AI Policy &amp; Critical-Thinking Audit</h3>
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('aiPolicyModal').classList.remove('open')">✕</button>
+    </div>
+    <div id="aiPolicyBody" style="font-size:12.5px;color:#334155;overflow-y:auto;padding-right:4px;">Auditing WQU AI Policy checklist, reference authority &amp; critical thinking depth...</div>
+  </div>
+</div>
+
+<!-- WQU Academic Writing Style, Organization, Voice & Mechanics Modal -->
+<div class="modal-backdrop" id="writingAuditModal">
+  <div class="modal-card" style="max-width:780px;max-height:88vh;display:flex;flex-direction:column;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3>✍️ WQU Academic Writing Style, Voice &amp; Mechanics Audit</h3>
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('writingAuditModal').classList.remove('open')">✕</button>
+    </div>
+    <div id="writingAuditBody" style="font-size:12.5px;color:#334155;overflow-y:auto;padding-right:4px;">Auditing introduction/conclusion, headings Rule of 2, active voice &amp; mechanics...</div>
   </div>
 </div>
 
@@ -797,6 +837,10 @@ function refreshReportHeaderAndLinks(){
   document.getElementById('dlTrackedDocxBtn').href = `/api/jobs/${currentJob.id}/export_docx?tracked=true`;
   document.getElementById('dlCoverDocxBtn').href = `/api/jobs/${currentJob.id}/cover.docx`;
   document.getElementById('dlCoverPdfBtn').href = `/api/jobs/${currentJob.id}/cover.pdf`;
+  document.getElementById('dlSimCoverDocxBtn').href = `/api/jobs/${currentJob.id}/similarity-cover.docx`;
+  document.getElementById('dlSimCoverPdfBtn').href = `/api/jobs/${currentJob.id}/similarity-cover.pdf`;
+  const hBtn = document.getElementById('openInHumanizerBtn');
+  if (hBtn) hBtn.href = `/humanizer?job=${encodeURIComponent(currentJob.id)}`;
 }
 
 let citationJumpCursor = { uncited: 0, cited: 0 };
@@ -1189,12 +1233,15 @@ function renderInspector(){
   const citationBoxHtml = (isUncited && pSrc) ? `
     <div class="big-score-box" style="background:#fffbeb;border-color:#fde68a;">
       <div style="font-size:11.5px;font-weight:700;color:#92400e;margin-bottom:6px;">📚 Suggested Citation for Uncited Match</div>
-      <div style="font-size:11.5px;color:#334155;margin-bottom:4px;"><strong>APA:</strong> ${esc(citSug?.apa_inline || '')} — <em>${esc(citSug?.apa_reference || pSrc.title)}</em></div>
+      <div style="font-size:11.5px;color:#334155;margin-bottom:4px;"><strong>MLA 9th:</strong> ${esc(citSug?.mla_inline || '')} — <em>${esc(citSug?.mla_reference || pSrc.title)}</em></div>
+      <div style="font-size:11.5px;color:#334155;margin-bottom:4px;"><strong>APA 7th:</strong> ${esc(citSug?.apa_inline || '')} — <em>${esc(citSug?.apa_reference || pSrc.title)}</em></div>
       <div style="font-size:11.5px;color:#334155;margin-bottom:8px;"><strong>Vancouver:</strong> ${esc(citSug?.vancouver_inline || '[Ref]')} — <em>${esc(citSug?.vancouver_reference || pSrc.title)}</em></div>
-      <div style="display:flex;gap:6px;">
-        <button class="btn btn-primary btn-sm" onclick="insertCitation(${selectedSentenceId}, 'auto')">+ Auto-Insert Citation &amp; Reference</button>
-        <button class="btn btn-outline btn-sm" onclick="insertCitation(${selectedSentenceId}, 'apa')">APA</button>
-        <button class="btn btn-outline btn-sm" onclick="insertCitation(${selectedSentenceId}, 'vancouver')">Vancouver</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" onclick="insertCitation(${selectedSentenceId}, 'auto', false)">+ Auto-Insert</button>
+        <button class="btn btn-outline btn-sm" onclick="insertCitation(${selectedSentenceId}, 'mla', false)">MLA</button>
+        <button class="btn btn-outline btn-sm" onclick="insertCitation(${selectedSentenceId}, 'apa', false)">APA</button>
+        <button class="btn btn-outline btn-sm" onclick="insertCitation(${selectedSentenceId}, 'vancouver', false)">Vancouver</button>
+        <button class="btn btn-outline btn-sm" style="border-color:#f59e0b;color:#92400e;background:#fff;" onclick="insertCitation(${selectedSentenceId}, 'mla', true)">🥪 Citation Sandwich (MLA)</button>
       </div>
     </div>` : '';
 
@@ -1212,22 +1259,44 @@ function renderInspector(){
       </div>
     </div>` : '';
 
+  const atomicNotesHtml = (lastHumanizedDraft?.atomic_notes?.length) ? `
+      <div style="background:#fff;border:1px solid #ddd6fe;border-radius:6px;padding:7px 9px;margin-bottom:8px;font-size:11.5px;color:#334155;">
+        <strong>Step 1 — Extracted Atomic Ideas (Closed-Book):</strong>
+        <ul style="margin:4px 0 0 16px;">${lastHumanizedDraft.atomic_notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+      </div>` : '';
+
+  const wquBadgesHtml = lastHumanizedDraft?.overlap_check ? `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+        <span class="pill" style="background:${lastHumanizedDraft.overlap_check.passes_wqu_3word_rule?'#dcfce7':'#fef3c7'};color:${lastHumanizedDraft.overlap_check.passes_wqu_3word_rule?'#166534':'#92400e'};">
+          Max Overlap: ${lastHumanizedDraft.overlap_check.max_consecutive_words} words (&le;3 ${lastHumanizedDraft.overlap_check.passes_wqu_3word_rule?'✓':'!'})
+        </span>
+        ${lastHumanizedDraft.google_test ? `<span class="pill" style="background:${lastHumanizedDraft.google_test.passed?'#dcfce7':'#fee2e2'};color:${lastHumanizedDraft.google_test.passed?'#166534':'#991b1b'};">Google Test: ${lastHumanizedDraft.google_test.passed?'PASS ✓':'REVISE'}</span>` : ''}
+      </div>` : '';
+
   const draftHtml = lastHumanizedDraft ? `
     <div class="big-score-box" style="background:#f5f3ff;border-color:#c4b5fd;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <span style="font-size:11.5px;font-weight:700;color:#5b21b6;text-transform:uppercase;">✨ Humanized &amp; Original Version</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+        <span style="font-size:11.5px;font-weight:700;color:#5b21b6;text-transform:uppercase;">✨ ${lastHumanizedDraft.overlap_check ? 'Closed-Book Scholarly Paraphrase' : 'Humanized & Original Version'}</span>
         <span class="pill" style="background:#d1fae5;color:#065f46;">Verified AI Score: ${lastHumanizedDraft.verified_ai_percent}% ✅</span>
       </div>
+      ${wquBadgesHtml}
+      ${atomicNotesHtml}
       <textarea id="editDraftBox" class="paste-box" style="min-height:95px;background:#fff;margin-bottom:6px;">${esc(lastHumanizedDraft.rewritten)}</textarea>
       <div style="font-size:11.5px;color:#475569;margin-bottom:10px;">💡 ${esc(lastHumanizedDraft.note)}</div>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="btn btn-primary btn-sm" style="flex:1;justify-content:center;" onclick="applyDraftEdit(${selectedSentenceId})">✓ Apply Change to Document</button>
-        <button class="btn btn-outline btn-sm" onclick="humanizeSentence(${selectedSentenceId})">↻ Try Another</button>
+        <button class="btn btn-outline btn-sm" onclick="humanizeSentence(${selectedSentenceId})">↻ Humanize</button>
+        ${pObj ? `<button class="btn btn-outline btn-sm" onclick="scholarlyParaphraseSentence(${selectedSentenceId})">📚 Re-Run Closed-Book</button>` : ''}
       </div>
     </div>` : `
-    <button class="btn btn-magic" id="btnHumanizeOne" style="width:100%;justify-content:center;padding:10px;margin-bottom:12px;" onclick="humanizeSentence(${selectedSentenceId})">
-      ✨ Humanize &amp; Make This Sentence Original
-    </button>`;
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-magic" id="btnHumanizeOne" style="width:100%;justify-content:center;padding:10px;" onclick="humanizeSentence(${selectedSentenceId})">
+        ✨ Humanize &amp; Make This Sentence Original
+      </button>
+      ${pObj ? `<button class="btn btn-outline" id="btnClosedBookOne" style="width:100%;justify-content:center;padding:9px;border-color:#c4b5fd;background:#f5f3ff;color:#5b21b6;" onclick="scholarlyParaphraseSentence(${selectedSentenceId})">
+        📚 3-Step Closed-Book Paraphrase (WQU &le;3 Words + Sandwich)
+      </button>` : ''}
+    </div>`;
 
   body.innerHTML = `
     <div class="big-score-box">
@@ -1304,12 +1373,12 @@ async function applyDraftEdit(sid){
   renderInspector();
 }
 
-async function insertCitation(sid, style){
+async function insertCitation(sid, style, useSandwich=false){
   if (!currentJob) return;
   const res = await fetch(`/api/jobs/${currentJob.id}/insert_citation`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ sentence_id: sid, style }),
+    body: JSON.stringify({ sentence_id: sid, style, use_sandwich: useSandwich }),
   });
   const updatedJob = await res.json();
   if (!res.ok){ alert(updatedJob.detail || 'Citation insert failed'); return; }
@@ -1318,6 +1387,217 @@ async function insertCitation(sid, style){
   loadJobs();
   renderPaper();
   renderInspector();
+}
+
+async function scholarlyParaphraseSentence(sid){
+  if (!currentJob) return;
+  const btn = document.getElementById('btnClosedBookOne');
+  if (btn){ btn.disabled = true; btn.textContent = '📚 Running 3-Step Closed-Book Synthesis...'; }
+  try {
+    const res = await fetch(`/api/jobs/${currentJob.id}/scholarly_paraphrase`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        sentence_id: sid,
+        citation_style: 'mla',
+        use_citation_sandwich: true,
+        run_google_test: true,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Closed-book paraphrase failed');
+    lastHumanizedDraft = {
+      original: data.original_text,
+      rewritten: data.final_text,
+      verified_ai_percent: data.ai_percent,
+      atomic_notes: data.atomic_notes || [],
+      overlap_check: data.overlap_check,
+      google_test: data.google_test,
+      note: `Closed-book synthesis via ${data.provider_used}. Meaning match: ${Math.round((data.semantic_similarity||0)*100)}%.`,
+    };
+    renderInspector();
+  } catch (e) {
+    alert(e.message);
+    if (btn){ btn.disabled = false; btn.textContent = '📚 3-Step Closed-Book Paraphrase (WQU ≤3 Words + Sandwich)'; }
+  }
+}
+
+async function openAntiPlagAuditModal(){
+  if (!currentJob) return;
+  const modal = document.getElementById('antiPlagModal');
+  const box = document.getElementById('antiPlagBody');
+  modal.classList.add('open');
+  box.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;">Running WQU Source Ratio, Patchwriting, TEAT &amp; Citation Consistency audit...</div>';
+  try {
+    const res = await fetch(`/api/jobs/${currentJob.id}/anti_plagiarism_audit`);
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Audit failed');
+    const ratioColor = d.ratio_status === 'healthy' ? '#059669' : (d.ratio_status === 'moderate_caution' ? '#d97706' : '#e11d48');
+    const ca = d.citation_audit || {};
+    const cp = ca.citation_pairing || {};
+    const cpLine = `Two-Part Pairing: ${cp.matched_count || 0} matched · ${(cp.orphan_in_text_citations||[]).length} orphan in-text · ${(cp.uncited_references||[]).length} uncited refs · A-Z ${cp.alphabetical_order_ok !== false ? 'OK' : 'Unsorted'}`;
+    const patchHtml = (d.patchwriting_paragraphs || []).map(p => `
+      <div style="padding:7px 9px;border:1px solid #fecdd3;background:#fff1f2;border-radius:6px;margin-bottom:6px;">
+        <strong>Page ${p.page} · ${p.matched_percent}% match (${p.distinct_sources_count} source(s))</strong><br/>
+        <span style="color:#475569;">${esc(p.reason)}</span>
+      </div>`).join('') || '<div style="color:#059669;">✓ No patchwriting paragraphs detected.</div>';
+
+    const teatHtml = (d.teat_warnings || []).map(t => `
+      <div style="padding:7px 9px;border:1px solid #fde68a;background:#fffbeb;border-radius:6px;margin-bottom:6px;">
+        <strong>Page ${t.page} · Missing ${esc((t.missing||[]).join(' & '))}</strong><br/>
+        <span style="color:#475569;">${esc(t.advice)}</span>
+      </div>`).join('') || '<div style="color:#059669;">✓ Evidence paragraphs follow Topic → Evidence → Analysis balance.</div>';
+
+    const ovHtml = (d.overlap_violations || []).map(o => `
+      <div style="padding:6px 9px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:5px;background:#f8fafc;">
+        <strong>Page ${o.page} · Max ${o.max_consecutive_words} consecutive words</strong> — Spans: <code>${esc((o.offending_spans||[]).join(' | '))}</code>
+      </div>`).join('') || '<div style="color:#059669;">✓ All checked matches satisfy the WQU ≤3 consecutive word rule.</div>';
+
+    box.innerHTML = `
+      <div style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:12px;">
+        <div style="font-weight:800;font-size:14px;margin-bottom:6px;">${esc(d.overall_originality_grade)}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+          <div style="background:#fff;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+            <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Source Material Ratio</div>
+            <strong style="font-size:16px;color:${ratioColor};">${d.source_material_ratio_percent}%</strong>
+            <div style="font-size:10.5px;color:#64748b;">Original Work: ${d.original_work_percent}%</div>
+          </div>
+          <div style="background:#fff;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+            <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Citation Style</div>
+            <strong style="font-size:14px;">${esc(ca.dominant_style || 'NONE')}</strong>
+            <div style="font-size:10.5px;color:${ca.mixed_styles_detected?'#d97706':'#059669'};">${ca.mixed_styles_detected ? 'Mixed Styles!' : 'Consistent'} · Refs: ${ca.has_reference_section ? 'Yes' : 'Missing'}</div>
+          </div>
+          <div style="background:#fff;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+            <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Uncited / Missing Quotes</div>
+            <strong style="font-size:14px;">${ca.uncited_matches || 0} uncited</strong>
+            <div style="font-size:10.5px;color:#64748b;">${ca.missing_quotations || 0} missing quotes</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-weight:700;margin-bottom:5px;">Prioritized Action Plan</div>
+      <div style="font-size:11.5px;color:#475569;margin-bottom:6px;"><strong>${esc(cpLine)}</strong></div>
+      <ul style="margin:0 0 12px 18px;line-height:1.55;">${(d.prioritized_action_plan||[]).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+
+      <div style="font-weight:700;margin-bottom:5px;">Patchwriting Alerts (Cause 1)</div>
+      <div style="margin-bottom:10px;">${patchHtml}</div>
+
+      <div style="font-weight:700;margin-bottom:5px;">TEAT Paragraph Balance (Topic → Evidence → Analysis)</div>
+      <div style="margin-bottom:10px;">${teatHtml}</div>
+
+      <div style="font-weight:700;margin-bottom:5px;">WQU ≤3 Consecutive Word Violations (Cause 2)</div>
+      <div>${ovHtml}</div>`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;">${esc(e.message)}</div>`;
+  }
+}
+
+async function openAiPolicyModal(){
+  if (!currentJob) return;
+  const modal = document.getElementById('aiPolicyModal');
+  const box = document.getElementById('aiPolicyBody');
+  modal.classList.add('open');
+  box.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;">Running 8-point WQU AI Policy, Reference Authority &amp; Critical-Thinking Depth audit...</div>';
+  try {
+    const res = await fetch(`/api/jobs/${currentJob.id}/ai_policy_audit`);
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'AI Policy Audit failed');
+    const ct = d.critical_thinking || {};
+    const ra = d.reference_authority || {};
+    const scoreColor = d.compliance_score >= 85 ? '#059669' : (d.compliance_score >= 55 ? '#d97706' : '#e11d48');
+
+    const checklistHtml = (d.checklist || []).map(c => {
+      const bg = c.status === 'PASS' ? '#f0fdf4' : (c.status === 'WARN' ? '#fffbeb' : '#fff1f2');
+      const bd = c.status === 'PASS' ? '#bbf7d0' : (c.status === 'WARN' ? '#fde68a' : '#fecdd3');
+      const fg = c.status === 'PASS' ? '#166534' : (c.status === 'WARN' ? '#92400e' : '#9f1239');
+      return `<div style="padding:8px 10px;border:1px solid ${bd};background:${bg};border-radius:6px;margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong>${esc(c.title)}</strong>
+          <span style="font-size:11px;font-weight:700;color:${fg};padding:1px 7px;border-radius:99px;border:1px solid ${bd};background:#fff;">${esc(c.status)}</span>
+        </div>
+        <div style="margin-top:3px;color:#334155;">${esc(c.summary)}</div>
+        ${c.status !== 'PASS' ? `<div style="margin-top:3px;font-size:11.5px;color:#475569;"><strong>Fix:</strong> ${esc(c.action)}</div>` : ''}
+      </div>`;
+    }).join('');
+
+    const promptsHtml = (ct.paragraphs || []).filter(p => (p.socratic_prompts || []).length > 0).slice(0, 4).map(p => `
+      <div style="padding:8px 10px;border:1px solid #fde68a;background:#fffbeb;border-radius:6px;margin-bottom:6px;">
+        <div style="font-weight:700;margin-bottom:4px;">Paragraph ${p.paragraph_index} · Summary-Only Alert (${p.score}%)</div>
+        <div style="font-size:11.5px;color:#475569;margin-bottom:4px;">"${esc(p.preview)}"</div>
+        <ul style="margin:0 0 0 18px;font-size:12px;">${p.socratic_prompts.map(q => `<li>${esc(q)}</li>`).join('')}</ul>
+      </div>`).join('') || '<div style="color:#059669;">✓ Paragraphs show human analysis, critique, interpretation, or application.</div>';
+
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;">
+        <div style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+          <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Policy Score</div>
+          <strong style="font-size:17px;color:${scoreColor};">${d.compliance_score}%</strong>
+          <div style="font-size:10.5px;color:#475569;">${esc(d.overall_status)}</div>
+        </div>
+        <div style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+          <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Critical Thinking</div>
+          <strong style="font-size:17px;">${ct.critical_thinking_score ?? 0}%</strong>
+          <div style="font-size:10.5px;color:#475569;">${ct.summary_only_count ?? 0}/${ct.total_prose_paragraphs ?? 0} summary-only</div>
+        </div>
+        <div style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+          <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Source Authority</div>
+          <strong style="font-size:14px;">${ra.tier_1_peer_reviewed ?? 0} Peer-Rev</strong>
+          <div style="font-size:10.5px;color:${(ra.tier_3_unverified_web||0)>0?'#d97706':'#059669'};">${ra.tier_2_academic_gov_book ?? 0} Edu/Book · ${ra.tier_3_unverified_web ?? 0} Web/Blog</div>
+        </div>
+        <div style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+          <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Report Length</div>
+          <strong style="font-size:15px;">${d.word_count} w</strong>
+          <div style="font-size:10.5px;color:#475569;">~${d.estimated_pages} pages</div>
+        </div>
+      </div>
+
+      <div style="font-weight:700;margin-bottom:6px;">8-Point WQU Academic AI Policy Checklist</div>
+      <div style="margin-bottom:12px;">${checklistHtml}</div>
+
+      <div style="font-weight:700;margin-bottom:6px;">Socratic Coaching for Summary-Only Paragraphs (Weakness #5 Fix)</div>
+      <div style="margin-bottom:12px;">${promptsHtml}</div>
+
+      <div style="padding:10px;border:1px solid #c7d2fe;background:#eef2ff;border-radius:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <strong>Quick AI Citation &amp; WQU Advantage Footnote Generator</strong>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select id="idxAiTool" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;font-size:12px;">
+              <option value="ChatGPT">ChatGPT (OpenAI)</option>
+              <option value="DeepSeek">DeepSeek</option>
+              <option value="Gemini">Gemini (Google)</option>
+              <option value="Claude">Claude (Anthropic)</option>
+            </select>
+            <button class="btn btn-primary btn-sm" onclick="genQuickAiDisclosure()">Generate Disclosure</button>
+          </div>
+        </div>
+        <div id="idxAiDisclosureOut" style="font-size:12px;color:#334155;">Click "Generate Disclosure" to get MLA/APA/Chicago citations + WQU Advantage Footnote.</div>
+      </div>`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;">${esc(e.message)}</div>`;
+  }
+}
+
+async function genQuickAiDisclosure(){
+  const out = document.getElementById('idxAiDisclosureOut');
+  const tool = document.getElementById('idxAiTool').value;
+  out.textContent = 'Generating...';
+  try {
+    const res = await fetch('/api/ai_policy/disclosure', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ tool_name: tool, citation_style: 'mla', advantage_category: 'info_triage_accuracy' }),
+    });
+    const d = await res.json();
+    out.innerHTML = `
+      <div style="margin-bottom:4px;"><strong>In-Text (MLA):</strong> <code id="idxDiscInline">${esc(d.mla_inline)}</code></div>
+      <div style="margin-bottom:4px;"><strong>In-Text (APA):</strong> <code>${esc(d.apa_inline)}</code></div>
+      <div style="margin-bottom:4px;"><strong>End Reference (MLA):</strong> <span id="idxDiscRef">${esc(d.mla_reference)}</span></div>
+      <div style="margin-top:6px;padding:7px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;">
+        <strong>WQU Advantage Footnote:</strong> <span id="idxDiscFn">${esc(d.footnote_text)}</span>
+      </div>`;
+  } catch (e) {
+    out.textContent = e.message;
+  }
 }
 
 async function undoSentenceEdit(sid, origText){
@@ -1415,6 +1695,7 @@ async function openValidationModal(){
     box.innerHTML = `<div style="color:#b91c1c;">${esc(e.message)}</div>`;
   }
 }
+
 async function uploadRefFile(){
   const inp = document.getElementById('refFileInput');
   if (!inp.files.length) return;
@@ -1500,6 +1781,75 @@ async function openDiagModal(){
   }
 }
 
+async function openWritingAuditModal(){
+  if (!currentJob) return;
+  const modal = document.getElementById('writingAuditModal');
+  const box = document.getElementById('writingAuditBody');
+  modal.classList.add('open');
+  box.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;">Running 9-point WQU Academic Writing Style, Organization, Voice &amp; Mechanics audit...</div>';
+  try {
+    const res = await fetch(`/api/jobs/${currentJob.id}/writing_audit`);
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Writing Audit failed');
+    const v = d.voice || {};
+    const m = d.mechanics || {};
+    const org = d.organization || {};
+    const md = org.metadiscourse || {};
+    const scColor = d.writing_score >= 85 ? '#059669' : (d.writing_score >= 60 ? '#d97706' : '#e11d48');
+
+    const checklistHtml = (d.checklist || []).map(c => {
+      const bg = c.status === 'PASS' ? '#f0fdf4' : (c.status === 'WARN' ? '#fffbeb' : '#fff1f2');
+      const bd = c.status === 'PASS' ? '#bbf7d0' : (c.status === 'WARN' ? '#fde68a' : '#fecdd3');
+      const fg = c.status === 'PASS' ? '#166534' : (c.status === 'WARN' ? '#92400e' : '#9f1239');
+      return `<div style="padding:8px 10px;border:1px solid ${bd};background:${bg};border-radius:6px;margin-bottom:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong>${esc(c.title)}</strong>
+          <span style="font-size:11px;font-weight:700;color:${fg};padding:1px 7px;border-radius:99px;border:1px solid ${bd};background:#fff;">${esc(c.status)}</span>
+        </div>
+        <div style="margin-top:3px;color:#334155;">${esc(c.summary)}</div>
+      </div>`;
+    }).join('');
+
+    const passivesHtml = (v.instances || []).slice(0, 6).map(p => `
+      <div style="padding:6px 8px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:6px;margin-bottom:5px;font-size:12px;">
+        <strong>${esc(p.type === 'actor_unknown' ? 'Actor Unknown (Revise)' : 'By-Agent Passive')}</strong> · <code>${esc(p.matched_phrase)}</code>
+        <div style="color:#475569;margin-top:2px;">${esc(p.sentence_preview)}</div>
+      </div>`).join('') || '<div style="color:#059669;">✓ Strong active voice across prose sentences.</div>';
+
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;">
+        <div style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+          <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Writing Score</div>
+          <strong style="font-size:17px;color:${scColor};">${d.writing_score}%</strong>
+          <div style="font-size:10.5px;color:#475569;">${esc(d.grade_band)}</div>
+        </div>
+        <div style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+          <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Passive Voice</div>
+          <strong style="font-size:16px;">${v.passive_ratio_percent ?? 0}%</strong>
+          <div style="font-size:10.5px;color:#475569;">${v.actor_unknown_count ?? 0} actor-unknown</div>
+        </div>
+        <div style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+          <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Mechanics Alerts</div>
+          <strong style="font-size:16px;">${m.total_issues ?? 0}</strong>
+          <div style="font-size:10.5px;color:#475569;">${(m.american_spelling_issues||[]).length} US spelling</div>
+        </div>
+        <div style="background:#f8fafc;padding:8px;border-radius:6px;border:1px solid #e2e8f0;">
+          <div style="font-size:10.5px;color:#64748b;text-transform:uppercase;">Metadiscourse</div>
+          <strong style="font-size:15px;">${md.density_percent ?? 0}%</strong>
+          <div style="font-size:10.5px;color:#475569;">${esc(md.status || 'balanced')}</div>
+        </div>
+      </div>
+
+      <div style="font-weight:700;margin-bottom:6px;">9-Point WQU Writing Revision Checklist</div>
+      <div style="margin-bottom:12px;">${checklistHtml}</div>
+
+      <div style="font-weight:700;margin-bottom:6px;">Passive Voice Checker (Word Equivalent)</div>
+      <div>${passivesHtml}</div>`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;">${esc(e.message)}</div>`;
+  }
+}
+
 async function checkHealth(){
   try {
     const res = await fetch('/api/health');
@@ -1520,6 +1870,8 @@ async function checkHealth(){
 checkHealth();
 loadJobs();
 loadRefs();
+const _urlJobId = new URLSearchParams(window.location.search).get('job');
+if (_urlJobId) { openJob(_urlJobId); }
 </script>
 </body>
 </html>

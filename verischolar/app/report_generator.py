@@ -145,7 +145,14 @@ def render_report_html(job: Dict[str, Any], mode: str = "both") -> str:
                     if src.get("category") == "publication"
                     else ("Uploaded Reference" if src.get("category") == "local_library" else "Website / Online Document")
                 )
-                url = html_lib.escape(str(src.get("url") or ""))
+                raw_url = str(src.get("url") or "").strip()
+                url_html = ""
+                if raw_url.startswith(("http://", "https://")):
+                    safe_href = html_lib.escape(raw_url, quote=True)
+                    safe_disp = html_lib.escape((raw_url[:92] + "...") if len(raw_url) > 95 else raw_url)
+                    url_html = f' &bull; <a href="{safe_href}" target="_blank" style="color:#1d4ed8;text-decoration:underline;">{safe_disp}</a>'
+                elif raw_url:
+                    url_html = f' &bull; {html_lib.escape(raw_url[:95])}'
                 pct = float(src.get("similarity_percent", 0.0))
                 words = int(src.get("matched_words", 0))
                 sources_rows.append(
@@ -156,7 +163,7 @@ def render_report_html(job: Dict[str, Any], mode: str = "both") -> str:
                       </td>
                       <td>
                         <div style="font-weight:bold;color:#0f172a;font-size:10pt;">{title}</div>
-                        <div style="color:#475569;font-size:8.5pt;">{cat_label}{(' &bull; ' + url[:95]) if url else ''}</div>
+                        <div style="color:#475569;font-size:8.5pt;">{cat_label}{url_html}</div>
                       </td>
                       <td style="width:68px;text-align:right;font-weight:bold;color:{badge_col};font-size:10pt;">{pct:.1f}%</td>
                       <td style="width:65px;text-align:right;color:#475569;font-size:9pt;">{words} words</td>

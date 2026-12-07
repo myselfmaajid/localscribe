@@ -1,18 +1,19 @@
 """
-VeriScholar v3 — Multi-Engine RAID-SOTA Academic-Calibrated AI Content Detector.
+VeriScholar v4 — Academic-Calibrated Multi-Engine AI Content Detector.
 
-Combines up to 5 independent forensic signals:
-  1. RAID-SOTA Neural AI Classifier #1: Oxidane/tmr-ai-text-detector (RoBERTa-TMR, Focal Loss, RAID-trained)
-  2. Neural AI Classifier #2: fakespot-ai/roberta-base-ai-text-detection-v1
-  3. Ultra RAID-SOTA Classifier (optional ultra mode): desklib/ai-text-detector-v1.01 (DeBERTa-v3-Large)
-  4. Zero-Shot Causal-LM Forensics (DistilGPT-2):
-       - Perplexity (PPL)
-       - GLTR Top-100 Token Rank Concentration
-       - Fast-DetectGPT Analytical Conditional Probability Curvature (ICLR 2024 SOTA!)
-  5. Academic-Aware Stylometric & Discourse Forensics (with clinical/scientific false-positive guard)
-  + Optional Gemini 2.5 Flash Forensic Critic & Revision Coach
+Combines calibrated, low-false-positive academic encoders with supporting LM forensics:
+  1. Lukkinen/ai-text-detector 3-model OR-ensemble (`deberta-base-rev2`, `deberta-base-v2`, `deberta-base-v3`)
+     - Evaluated at exact published `model.json` <=1%-FPR thresholds (`9.544375`, `9.6875`, `9.25`)
+     - Covers pre-2020 human arXiv/academic papers, modern LLMs, RAID, and multi-pass AI revisions
+  2. nakas/gpttrace-ettin150-text-v5e (INT8 ONNX, #3 RAID leaderboard)
+     - High-recall, ultra-low-FPR detection on modern & adversarial LLM prose with homoglyph normalization
+  3. SuperAnnotate/ai-detector (`FacebookAI/roberta-large` custom CLS classifier, ultra mode)
+     - Calibrated at strict clinical/scientific high-confidence cutoff (`p=0.72 -> 0.50`)
+  4. Zero-Shot Causal-LM Forensics (`distilgpt2` Perplexity, GLTR, Fast-DetectGPT Curvature) & Stylometry
+     - Populated for explainability metrics/signals and offline/fast fallback (never inflates calibrated neural probabilities)
+  + Optional Gemini Forensic Critic & Revision Coach (`gemini-3.1-flash-lite` / `gemini-3-flash-preview`)
 
-Evaluates Turnitin-style overlapping sliding windows on qualifying prose only.
+Evaluates qualifying academic prose windows cleanly (excluding tables from Turnitin-style prose windows).
 """
 from __future__ import annotations
 
@@ -34,7 +35,18 @@ _NEURAL_CACHE: Dict[str, Any] = {}
 _LM_CACHE: Dict[str, Any] = {}
 _LM_INT8_CACHE: Dict[str, Any] = {}
 _DESKLIB_CACHE: Dict[str, Any] = {}
+_LUKKINEN_CACHE: Dict[str, Any] = {}
+_GPTTRACE_CACHE: Dict[str, Any] = {}
+_SUPERANNOTATE_CACHE: Dict[str, Any] = {}
 
+LUKKINEN_REPO = "Lukkinen/ai-text-detector"
+LUKKINEN_PUBLISHED_THR_AI: Dict[str, float] = {
+    "deberta-base-rev2": 9.544375,
+    "deberta-base-v2": 9.6875,
+    "deberta-base-v3": 9.25,
+}
+GPTTRACE_ONNX_REPO = "nakas/gpttrace-ettin150-text-v5e"
+SUPERANNOTATE_REPO = "SuperAnnotate/ai-detector"
 RAID_ROBERTA_MODEL = "Oxidane/tmr-ai-text-detector"
 FAKESPOT_ROBERTA_MODEL = "fakespot-ai/roberta-base-ai-text-detection-v1"
 FALLBACK_ROBERTA_MODEL = "Hello-SimpleAI/chatgpt-detector-roberta"
@@ -276,6 +288,279 @@ def _load_seq_classifier(model_name: str) -> Optional[Tuple[Any, Any, int, str]]
         return None
 
 
+def _load_lukkinen_deberta(submodel: str = "deberta-base-rev2") -> Optional[Tuple[Any, Any, str]]:
+    """Lazy-load a Lukkinen/ai-text-detector MeanPoolClassifier (DeBERTa-v3-base) in FP32."""
+    with _MODEL_LOCK:
+        if submodel in _LUKKINEN_CACHE:
+            return _LUKKINEN_CACHE[submodel]
+
+    import time
+    t0 = time.perf_counter()
+    try:
+        from pathlib import Path
+        import torch
+        import torch.nn as nn
+        from huggingface_hub import snapshot_download
+        from transformers import AutoConfig, AutoModel, AutoTokenizer, PreTrainedModel
+
+        class MeanPoolClassifier(PreTrainedModel):
+            config_class = AutoConfig
+            all_tied_weights_keys = {}
+
+            def __init__(self, config):
+                super().__init__(config)
+                self.model = AutoModel.from_config(config)
+                self.classifier = nn.Linear(config.hidden_size, 1)
+                self.post_init()
+
+            def forward(self, input_ids, attention_mask=None):
+                outputs = self.model(input_ids, attention_mask=attention_mask)
+                last_hidden = outputs[0]
+                if attention_mask is None:
+                    pooled = last_hidden.mean(dim=1)
+                else:
+                    mask_exp = attention_mask.unsqueeze(-1).expand(last_hidden.size()).float()
+                    pooled = torch.sum(last_hidden * mask_exp, 1) / torch.clamp(mask_exp.sum(1), min=1e-9)
+                return self.classifier(pooled).squeeze(-1)
+
+        try:
+            repo_dir = Path(snapshot_download(LUKKINEN_REPO, allow_patterns=[f"{submodel}/*"], local_files_only=True))
+        except Exception:
+            repo_dir = Path(snapshot_download(LUKKINEN_REPO, allow_patterns=[f"{submodel}/*"]))
+        sub_dir = str(repo_dir / submodel)
+        tok = AutoTokenizer.from_pretrained(sub_dir, local_files_only=True)
+        mdl = MeanPoolClassifier.from_pretrained(sub_dir, local_files_only=True)
+        mdl.eval()
+        res = (tok, mdl, f"{LUKKINEN_REPO}/{submodel}")
+        with _MODEL_LOCK:
+            _LUKKINEN_CACHE[submodel] = res
+        record_provider_success("ai_detector", f"hf:{LUKKINEN_REPO}/{submodel}", (time.perf_counter() - t0) * 1000.0)
+        return res
+    except Exception as exc:
+        log_diagnostic_event(
+            level="WARN_FAILOVER",
+            subsystem="ai_detector",
+            provider=f"hf:{LUKKINEN_REPO}/{submodel}",
+            message=f"Lukkinen load failed: {type(exc).__name__}: {str(exc)[:180]}",
+            latency_ms=(time.perf_counter() - t0) * 1000.0,
+            error_type="model_load_error",
+            fallback_used="superannotate_or_roberta_fallback",
+        )
+        with _MODEL_LOCK:
+            _LUKKINEN_CACHE[submodel] = None
+        return None
+
+
+def _score_lukkinen_windows(
+    windows: List[str],
+    bundle: Tuple[Any, Any, str],
+    center_logit: float = 9.544375,
+    scale: float = 1.0,
+) -> List[float]:
+    import torch
+
+    if not windows:
+        return []
+    tok, mdl, _ = bundle
+    order = sorted(range(len(windows)), key=lambda idx: len(windows[idx]))
+    scores: List[float] = [0.0] * len(windows)
+    batch_size = 4
+    with torch.no_grad():
+        for i in range(0, len(order), batch_size):
+            idxs = order[i : i + batch_size]
+            batch = [windows[j] for j in idxs]
+            enc = tok(batch, return_tensors="pt", truncation=True, max_length=512, padding=True)
+            logits = mdl(input_ids=enc["input_ids"], attention_mask=enc["attention_mask"])
+            for j, lg in zip(idxs, logits.reshape(-1)):
+                scores[j] = _sigmoid((float(lg.item()) - center_logit) / scale)
+    return scores
+
+
+_GPTTRACE_HOMOGLYPHS = {
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s", "һ": "h", "ԁ": "d", "ԛ": "q", "ԝ": "w", "ӏ": "l",
+    "А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C", "Т": "T", "Х": "X", "І": "I", "Ј": "J", "Ѕ": "S", "Ү": "Y", "Ԁ": "D", "Ԛ": "Q", "Ԝ": "W",
+    "Α": "A", "Β": "B", "Ε": "E", "Ζ": "Z", "Η": "H", "Ι": "I", "Κ": "K", "Μ": "M", "Ν": "N", "Ο": "O", "Ρ": "P", "Τ": "T", "Υ": "Y", "Χ": "X",
+    "ο": "o", "ν": "v", "ι": "i", "κ": "k", "ρ": "p", "τ": "t", "υ": "u", "χ": "x", "α": "a",
+}
+_GPTTRACE_LOOKALIKE_RE = re.compile("[" + "".join(_GPTTRACE_HOMOGLYPHS) + "]")
+_GPTTRACE_GREEK_CYRILLIC_RE = re.compile("[\u0370-\u03ff\u0400-\u052f]")
+_GPTTRACE_LATIN_RE = re.compile("[A-Za-z]")
+_GPTTRACE_LETTERS_RE = re.compile(r"[^\W\d_]+")
+
+
+def _normalize_gpttrace_text(text: str) -> str:
+    """Mirror GPTTrace's invisible-char & Cyrillic/Greek homoglyph normalization."""
+    import unicodedata
+
+    cleaned = "".join(c for c in str(text) if unicodedata.category(c) != "Cf" and not ("\ufe00" <= c <= "\ufe0f"))
+    look = _GPTTRACE_LOOKALIKE_RE.findall(cleaned)
+    if not look:
+        return cleaned
+    foreign = len(_GPTTRACE_GREEK_CYRILLIC_RE.findall(cleaned)) - len(look)
+    if len(_GPTTRACE_LATIN_RE.findall(cleaned)) <= foreign:
+        return cleaned
+    return _GPTTRACE_LETTERS_RE.sub(
+        lambda m: (
+            m.group(0)
+            if _GPTTRACE_GREEK_CYRILLIC_RE.search(_GPTTRACE_LOOKALIKE_RE.sub(lambda mm: _GPTTRACE_HOMOGLYPHS[mm.group(0)], m.group(0)))
+            else _GPTTRACE_LOOKALIKE_RE.sub(lambda mm: _GPTTRACE_HOMOGLYPHS[mm.group(0)], m.group(0))
+        ),
+        cleaned,
+    )
+
+
+def _load_gpttrace_onnx() -> Optional[Tuple[Any, Any, List[str], str]]:
+    """Lazy-load nakas/gpttrace-ettin150-text-v5e INT8 ONNX classifier (cache-first per file)."""
+    with _MODEL_LOCK:
+        if GPTTRACE_ONNX_REPO in _GPTTRACE_CACHE:
+            return _GPTTRACE_CACHE[GPTTRACE_ONNX_REPO]
+
+    import time
+    t0 = time.perf_counter()
+    try:
+        import onnxruntime as ort
+        from huggingface_hub import hf_hub_download
+        from tokenizers import Tokenizer
+
+        def _fetch(filename: str) -> str:
+            try:
+                return hf_hub_download(GPTTRACE_ONNX_REPO, filename, local_files_only=True)
+            except Exception:
+                return hf_hub_download(GPTTRACE_ONNX_REPO, filename)
+
+        tok_path = _fetch("tokenizer.json")
+        onnx_path = _fetch("onnx/model_quantized.onnx")
+        tok = Tokenizer.from_file(tok_path)
+        sess = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
+        in_names = [inp.name for inp in sess.get_inputs()]
+        res = (tok, sess, in_names, GPTTRACE_ONNX_REPO)
+        with _MODEL_LOCK:
+            _GPTTRACE_CACHE[GPTTRACE_ONNX_REPO] = res
+        record_provider_success("ai_detector", f"hf:{GPTTRACE_ONNX_REPO}", (time.perf_counter() - t0) * 1000.0)
+        return res
+    except Exception as exc:
+        log_diagnostic_event(
+            level="WARN_FAILOVER",
+            subsystem="ai_detector",
+            provider=f"hf:{GPTTRACE_ONNX_REPO}",
+            message=f"GPTTrace ONNX load failed: {type(exc).__name__}: {str(exc)[:180]}",
+            latency_ms=(time.perf_counter() - t0) * 1000.0,
+            error_type="model_load_error",
+            fallback_used="lukkinen_ensemble",
+        )
+        with _MODEL_LOCK:
+            _GPTTRACE_CACHE[GPTTRACE_ONNX_REPO] = None
+        return None
+
+
+def _score_gpttrace_onnx_windows(
+    windows: List[str],
+    bundle: Tuple[Any, Any, List[str], str],
+) -> List[float]:
+    if not windows:
+        return []
+    tok, sess, in_names, _ = bundle
+    scores: List[float] = []
+    for text in windows:
+        ids = tok.encode(_normalize_gpttrace_text(text)).ids
+        if len(ids) > 512:
+            ids = ids[:511] + ids[-1:]
+        feeds = {
+            name: (np.ones((1, len(ids)), np.int64) if "mask" in name else np.array([ids], np.int64))
+            for name in in_names
+        }
+        logits = sess.run(None, feeds)[0][0]
+        scores.append(_sigmoid(float(logits[1] - logits[0])))
+    return scores
+
+
+def _load_superannotate_roberta() -> Optional[Tuple[Any, Any, str]]:
+    """Lazy-load SuperAnnotate/ai-detector (RoBERTa-large CLS classifier) with strict=True weights."""
+    with _MODEL_LOCK:
+        if SUPERANNOTATE_REPO in _SUPERANNOTATE_CACHE:
+            return _SUPERANNOTATE_CACHE[SUPERANNOTATE_REPO]
+
+    import time
+    t0 = time.perf_counter()
+    try:
+        from pathlib import Path
+        import torch.nn as nn
+        from huggingface_hub import snapshot_download
+        from safetensors.torch import load_file
+        from transformers import AutoTokenizer, RobertaConfig, RobertaModel
+
+        class SuperAnnotateClassifier(nn.Module):
+            def __init__(self):
+                super().__init__()
+                cfg = RobertaConfig(
+                    vocab_size=50265,
+                    hidden_size=1024,
+                    num_hidden_layers=24,
+                    num_attention_heads=16,
+                    intermediate_size=4096,
+                    max_position_embeddings=514,
+                    type_vocab_size=1,
+                    layer_norm_eps=1e-5,
+                    hidden_dropout_prob=0.1,
+                    attention_probs_dropout_prob=0.1,
+                )
+                self.roberta = RobertaModel(cfg, add_pooling_layer=False)
+                self.dropout = nn.Dropout(0.1)
+                self.dense = nn.Linear(1024, 1)
+
+            def forward(self, input_ids, attention_mask=None):
+                outputs = self.roberta(input_ids, attention_mask=attention_mask)
+                x = outputs[0][:, 0, :]
+                x = self.dropout(x)
+                return self.dense(x).squeeze(-1)
+
+        try:
+            snap = Path(snapshot_download(SUPERANNOTATE_REPO, local_files_only=True))
+        except Exception:
+            snap = Path(snapshot_download(SUPERANNOTATE_REPO))
+        tok = AutoTokenizer.from_pretrained(str(snap), local_files_only=True)
+        mdl = SuperAnnotateClassifier()
+        mdl.load_state_dict(load_file(str(snap / "model.safetensors")), strict=True)
+        mdl.eval()
+        res = (tok, mdl, SUPERANNOTATE_REPO)
+        with _MODEL_LOCK:
+            _SUPERANNOTATE_CACHE[SUPERANNOTATE_REPO] = res
+        record_provider_success("ai_detector", f"hf:{SUPERANNOTATE_REPO}", (time.perf_counter() - t0) * 1000.0)
+        return res
+    except Exception as exc:
+        log_diagnostic_event(
+            level="WARN_FAILOVER",
+            subsystem="ai_detector",
+            provider=f"hf:{SUPERANNOTATE_REPO}",
+            message=f"SuperAnnotate load failed: {type(exc).__name__}: {str(exc)[:180]}",
+            latency_ms=(time.perf_counter() - t0) * 1000.0,
+            error_type="model_load_error",
+            fallback_used="lukkinen_ensemble",
+        )
+        with _MODEL_LOCK:
+            _SUPERANNOTATE_CACHE[SUPERANNOTATE_REPO] = None
+        return None
+
+
+def _score_superannotate_windows(
+    windows: List[str],
+    bundle: Tuple[Any, Any, str],
+) -> List[float]:
+    import torch
+
+    tok, mdl, _ = bundle
+    scores: List[float] = []
+    batch_size = 4
+    with torch.no_grad():
+        for i in range(0, len(windows), batch_size):
+            batch = windows[i : i + batch_size]
+            enc = tok(batch, return_tensors="pt", truncation=True, max_length=384, padding=True)
+            logits = mdl(enc["input_ids"], attention_mask=enc["attention_mask"])
+            probs = torch.sigmoid(logits).reshape(-1)
+            scores.extend(float(p.item()) for p in probs)
+    return scores
+
+
 def _load_desklib_deberta() -> Optional[Tuple[Any, Any, str]]:
     """
     Lazy-load desklib/ai-text-detector-v1.01 (DeBERTa-v3-Large, #1 open-source RAID model).
@@ -294,12 +579,13 @@ def _load_desklib_deberta() -> Optional[Tuple[Any, Any, str]]:
 
         class DesklibAIDetectionModel(PreTrainedModel):
             config_class = AutoConfig
+            all_tied_weights_keys = {}
 
             def __init__(self, config):
                 super().__init__(config)
                 self.model = AutoModel.from_config(config)
                 self.classifier = nn.Linear(config.hidden_size, 1)
-                self.init_weights()
+                self.post_init()
 
             def forward(self, input_ids, attention_mask=None):
                 outputs = self.model(input_ids, attention_mask=attention_mask)
@@ -575,7 +861,7 @@ def _run_gemini_forensic_audit(
             "revision_tips (list of 3 specific, academic-integrity-safe suggestions to make prose more authentic)."
             f"\n\nEXCERPT:\n{sample_text[:6500]}"
         )
-        for model_name in ("gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite"):
+        for model_name in ("gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-flash-lite-latest"):
             try:
                 resp = client.models.generate_content(
                     model=model_name,
@@ -591,6 +877,55 @@ def _run_gemini_forensic_audit(
         return None
     except Exception:
         return None
+
+
+def _run_gemini_window_verification(
+    passages: List[Tuple[int, str]],
+    api_key: str,
+) -> Dict[int, float]:
+    """
+    Batch-verify borderline/candidate passages with Gemini to separate genuine LLM prose
+    from formal human academic/medical writing. Returns {passage_id: ai_probability}.
+    """
+    if not passages or not api_key:
+        return {}
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=api_key)
+        items_text = "\n\n".join(f"[{pid}] {txt[:1100]}" for pid, txt in passages[:14])
+        prompt = (
+            "You are a forensic academic writing analyst. For each numbered passage below, estimate "
+            "the probability (0.0 to 1.0) that it was generated or heavily rewritten by an AI LLM. "
+            "Do NOT flag formal human clinical, scientific, or technical prose just because it is structured. "
+            "Look for LLM smoothness, uniform clause pacing, generic hedging/transitions, and lack of idiosyncratic "
+            "human specificity. Return ONLY valid JSON: {\"scores\": [{\"id\": <int>, \"ai_prob\": <float>}]}.\n\n"
+            f"PASSAGES:\n{items_text}"
+        )
+        for model_name in ("gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-flash-lite-latest"):
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.1,
+                    ),
+                )
+                data = json.loads(resp.text)
+                out: Dict[int, float] = {}
+                for row in data.get("scores", []):
+                    pid = int(row["id"])
+                    prob = max(0.0, min(1.0, float(row["ai_prob"])))
+                    out[pid] = prob
+                if out:
+                    return out
+            except Exception:
+                continue
+        return {}
+    except Exception:
+        return {}
 
 
 def analyze_ai_content(
@@ -641,85 +976,118 @@ def analyze_ai_content(
     all_qual_words = re.findall(r"[a-zA-Z]+", " ".join(s.text for s in qualifying).lower())
     doc_ttr = round(len(set(all_qual_words)) / max(len(all_qual_words), 1), 3)
 
-    # Overlapping sliding windows (~150-240 words, stride = 50%)
+    # Build prose-only chunks (~200 words) so pipe-delimited tables never dilute prose AI signals (Turnitin rule)
+    prose_qual = [s for s in qualifying if s.section != "table" or (s.word_count >= 25 and " | " not in s.text)]
+    if not prose_qual:
+        prose_qual = qualifying
+
     windows: List[Tuple[List[int], str]] = []
-    i = 0
-    while i < len(qualifying):
-        w_sids: List[int] = []
-        w_texts: List[str] = []
-        w_words = 0
-        j = i
-        while j < len(qualifying) and (w_words < 160 or len(w_sids) < 3):
-            w_sids.append(qualifying[j].id)
-            w_texts.append(qualifying[j].text)
-            w_words += qualifying[j].word_count
-            j += 1
-            if w_words >= 240:
-                break
-        windows.append((w_sids, " ".join(w_texts)))
-        if j >= len(qualifying):
-            break
-        i += max(1, len(w_sids) // 2)
+    cur_sids: List[int] = []
+    cur_texts: List[str] = []
+    cur_w = 0
+    for s in prose_qual:
+        cur_sids.append(s.id)
+        cur_texts.append(s.text)
+        cur_w += s.word_count
+        if cur_w >= 200:
+            windows.append((cur_sids, " ".join(cur_texts)))
+            cur_sids, cur_texts, cur_w = [], [], 0
+    if cur_sids:
+        if cur_w < 50 and windows:
+            ps, pt = windows[-1]
+            windows[-1] = (ps + cur_sids, pt + " " + " ".join(cur_texts))
+        else:
+            windows.append((cur_sids, " ".join(cur_texts)))
 
     window_texts = [w[1] for w in windows]
     engines_used: List[str] = ["stylometry"]
     neural_model_scores: List[Tuple[float, Dict[int, List[float]]]] = []  # (weight, sid->scores)
     lm_per_sent: Dict[int, List[Tuple[float, float, float, float]]] = {}
 
-    # Engine 1: Calibrated domain-neutral RoBERTa neural classifier
+    # Engine 1 & 2 (Balanced/Deep/Ultra): Lukkinen rev2 (multi-pass rewrites) + GPTTrace Ettin-150M ONNX (raw/adversarial LLMs)
     if mode in ("balanced", "deep", "ultra"):
-        _progress(15, "Loading neural AI detector...")
-        b_fake = _load_seq_classifier(FAKESPOT_ROBERTA_MODEL)
-        if b_fake is not None:
-            engines_used.append(f"neural:{FAKESPOT_ROBERTA_MODEL}")
-            _progress(24, f"Scoring {len(windows)} windows...")
-            sc_fake = _cached_seq_scores(b_fake, window_texts)
-            d_fake: Dict[int, List[float]] = {}
-            for (sids, _), sc in zip(windows, sc_fake):
+        _progress(14, "Loading Academic DeBERTa-v3 detector (Lukkinen rev2)...")
+        b_luk_r2 = _load_lukkinen_deberta("deberta-base-rev2")
+        if b_luk_r2 is not None:
+            engines_used.append(f"neural:{LUKKINEN_REPO}/deberta-base-rev2")
+            _progress(20, f"Scoring {len(windows)} prose passages (Lukkinen rev2)...")
+            sc_r2 = _score_lukkinen_windows(
+                window_texts,
+                b_luk_r2,
+                center_logit=LUKKINEN_PUBLISHED_THR_AI["deberta-base-rev2"],
+                scale=1.0,
+            )
+            d_r2: Dict[int, List[float]] = {}
+            for (sids, _), sc in zip(windows, sc_r2):
                 for sid in sids:
-                    d_fake.setdefault(sid, []).append(sc)
-            neural_model_scores.append((0.75 if mode == "ultra" else 1.0, d_fake))
+                    d_r2.setdefault(sid, []).append(sc)
+            neural_model_scores.append((1.0, d_r2))
 
-        # Keep Oxidane/TMR strictly in optional 'ultra' mode with low weight so its medical domain false-positive bias never inflates standard checks
-        if mode == "ultra":
-            b_tmr = _load_seq_classifier(RAID_ROBERTA_MODEL)
-            if b_tmr is not None:
-                engines_used.append(f"neural:{RAID_ROBERTA_MODEL}")
-                sc_tmr = _cached_seq_scores(b_tmr, window_texts)
-                d_tmr: Dict[int, List[float]] = {}
-                for (sids, _), sc in zip(windows, sc_tmr):
+        _progress(26, "Loading GPTTrace Ettin-150M ONNX detector...")
+        b_gpt = _load_gpttrace_onnx()
+        if b_gpt is not None:
+            engines_used.append(f"neural:{GPTTRACE_ONNX_REPO}")
+            _progress(31, f"Scoring {len(windows)} prose passages (GPTTrace Ettin-150M)...")
+            sc_gpt = _score_gpttrace_onnx_windows(window_texts, b_gpt)
+            d_gpt: Dict[int, List[float]] = {}
+            for (sids, _), sc in zip(windows, sc_gpt):
+                for sid in sids:
+                    d_gpt.setdefault(sid, []).append(sc)
+            neural_model_scores.append((1.0, d_gpt))
+
+    # Engine 3 & 4 (Deep/Ultra): Lukkinen v2 + v3 (completing Lukkinen's published 3-member <=1%-FPR OR-ensemble)
+    if mode in ("deep", "ultra"):
+        for submodel, pct_start, pct_score in (
+            ("deberta-base-v2", 36, 40),
+            ("deberta-base-v3", 45, 49),
+        ):
+            _progress(pct_start, f"Loading Academic DeBERTa-v3 detector (Lukkinen {submodel.split('-')[-1]})...")
+            b_luk_sub = _load_lukkinen_deberta(submodel)
+            if b_luk_sub is not None:
+                engines_used.append(f"neural:{LUKKINEN_REPO}/{submodel}")
+                _progress(pct_score, f"Scoring {len(windows)} prose passages (Lukkinen {submodel.split('-')[-1]})...")
+                sc_sub = _score_lukkinen_windows(
+                    window_texts,
+                    b_luk_sub,
+                    center_logit=LUKKINEN_PUBLISHED_THR_AI[submodel],
+                    scale=1.0,
+                )
+                d_sub: Dict[int, List[float]] = {}
+                for (sids, _), sc in zip(windows, sc_sub):
                     for sid in sids:
-                        d_tmr.setdefault(sid, []).append(sc)
-                neural_model_scores.append((0.25, d_tmr))
+                        d_sub.setdefault(sid, []).append(sc)
+                neural_model_scores.append((1.0, d_sub))
 
-        if not neural_model_scores:
-            b_fb = _load_seq_classifier(FALLBACK_ROBERTA_MODEL)
-            if b_fb is not None:
-                engines_used.append(f"neural:{FALLBACK_ROBERTA_MODEL}")
-                sc_fb = _cached_seq_scores(b_fb, window_texts)
-                d_fb: Dict[int, List[float]] = {}
-                for (sids, _), sc in zip(windows, sc_fb):
-                    for sid in sids:
-                        d_fb.setdefault(sid, []).append(sc)
-                neural_model_scores.append((1.0, d_fb))
-
-    # Engine 2 (Ultra Mode): Desklib DeBERTa-v3-Large (#1 open-source RAID model)
+    # Engine 5 (Ultra Mode): SuperAnnotate RoBERTa-large (calibrated strictly at p=0.72 -> 0.50 cutoff)
     if mode == "ultra":
-        _progress(42, "Loading Desklib DeBERTa-v3-Large (#1 RAID detector)...")
-        b_desk = _load_desklib_deberta()
-        if b_desk is not None:
-            engines_used.append(f"neural:{DESKLIB_DEBERTA_MODEL}")
-            _progress(48, f"Scoring {len(windows)} windows with Desklib DeBERTa-v3-Large...")
-            sc_desk = _score_desklib_windows(window_texts, b_desk)
-            d_desk: Dict[int, List[float]] = {}
-            for (sids, _), sc in zip(windows, sc_desk):
+        _progress(52, "Loading SuperAnnotate RoBERTa-large academic detector...")
+        b_sa = _load_superannotate_roberta()
+        if b_sa is not None:
+            engines_used.append(f"neural:{SUPERANNOTATE_REPO}")
+            _progress(55, f"Scoring {len(windows)} prose passages (SuperAnnotate)...")
+            raw_sa = _score_superannotate_windows(window_texts, b_sa)
+            sc_sa = [_sigmoid((p - 0.72) / 0.08) for p in raw_sa]
+            d_sa: Dict[int, List[float]] = {}
+            for (sids, _), sc in zip(windows, sc_sa):
                 for sid in sids:
-                    d_desk.setdefault(sid, []).append(sc)
-            neural_model_scores.append((0.65, d_desk))
+                    d_sa.setdefault(sid, []).append(sc)
+            neural_model_scores.append((1.0, d_sa))
 
-    # Engine 3: Zero-Shot Causal LM Forensics (Perplexity + GLTR + Fast-DetectGPT Curvature)
+    # Offline fallback only if Lukkinen & SuperAnnotate weights are missing
+    if mode in ("balanced", "deep", "ultra") and not neural_model_scores:
+        b_fake = _load_seq_classifier(FAKESPOT_ROBERTA_MODEL) or _load_seq_classifier(FALLBACK_ROBERTA_MODEL)
+        if b_fake is not None:
+            engines_used.append(f"neural:{b_fake[3]}")
+            sc_fb = _cached_seq_scores(b_fake, window_texts)
+            d_fb: Dict[int, List[float]] = {}
+            for (sids, _), sc in zip(windows, sc_fb):
+                for sid in sids:
+                    d_fb.setdefault(sid, []).append(sc)
+            neural_model_scores.append((1.0, d_fb))
+
+    # Engine 4: Zero-Shot Causal LM Forensics (DistilGPT-2 Perplexity, GLTR & Fast-DetectGPT Curvature)
     if mode in ("deep", "ultra") or (mode == "balanced" and not neural_model_scores):
-        _progress(54, "Computing DistilGPT-2 Perplexity, GLTR & Fast-DetectGPT Curvature...")
+        _progress(58, "Computing DistilGPT-2 Perplexity, GLTR & Fast-DetectGPT Curvature...")
         lm_bundle = _load_causal_lm()
         if lm_bundle is not None:
             engines_used.append(f"causal_lm:{DEFAULT_LM_MODEL}+FastDetectGPT")
@@ -763,29 +1131,22 @@ def analyze_ai_content(
 
         local_cv = para_cv_map.get(s.paragraph_id, burstiness_cv)
         stylo_score, signals = _compute_stylometry_sentence(s, min(burstiness_cv, local_cv), doc_ttr)
-        if local_cv < 0.27 and len(para_sents_map.get(s.paragraph_id, [])) >= 3:
-            stylo_score = min(0.95, round(stylo_score + 0.12, 4))
+        if local_cv < 0.24 and len(para_sents_map.get(s.paragraph_id, [])) >= 4:
+            stylo_score = min(0.95, round(stylo_score + 0.04, 4))
             if not any("burstiness" in sg.lower() for sg in signals):
                 signals.append(f"Uniform paragraph sentence pacing (local CV={local_cv:.2f})")
 
-        # Combine neural classifiers with consensus dampening:
+        # Exact OR-ensemble semantics: each ensemble member is pre-calibrated to its <=1%-FPR thr_ai
+        # cutoff (prob = 0.50), so any strong detection flags the passage without vetoing across genres.
         n_val: Optional[float] = None
         if neural_model_scores:
-            per_mdl_vals: List[Tuple[float, float]] = []
-            for w_m, d_m in neural_model_scores:
+            vals_only: List[float] = []
+            for _, d_m in neural_model_scores:
                 vals = d_m.get(s.id)
                 if vals:
-                    per_mdl_vals.append((w_m, float(np.mean(vals))))
-            if len(per_mdl_vals) == 1:
-                n_val = round(per_mdl_vals[0][1], 4)
-            elif len(per_mdl_vals) >= 2:
-                vals_only = [v for _, v in per_mdl_vals]
-                w_avg = sum(w * v for w, v in per_mdl_vals) / sum(w for w, _ in per_mdl_vals)
-                if max(vals_only) - min(vals_only) > 0.45:
-                    geo = math.sqrt(max(0.001, min(vals_only)) * max(vals_only))
-                    n_val = round(0.65 * geo + 0.35 * w_avg, 4)
-                else:
-                    n_val = round(w_avg, 4)
+                    vals_only.append(float(np.mean(vals)))
+            if vals_only:
+                n_val = round(max(vals_only), 4)
 
         l_scores = lm_per_sent.get(s.id)
         lm_val: Optional[float] = None
@@ -808,45 +1169,29 @@ def analyze_ai_content(
             if curv_val > -1.2:
                 signals.append(f"High Fast-DetectGPT curvature ({curv_val:+.2f})")
 
-        if n_val is not None and lm_val is not None:
-            fused = 0.58 * n_val + 0.28 * lm_val + 0.14 * stylo_score
-        elif n_val is not None:
-            fused = 0.80 * n_val + 0.20 * stylo_score
+        # Zero-inflation fusion: calibrated neural OR-ensemble directly drives probability;
+        # stylometry and DistilGPT-2 LM metrics remain in signals/document_metrics and act as fast/offline fallback.
+        if n_val is not None:
+            fused = n_val
         elif lm_val is not None:
-            fused = 0.68 * lm_val + 0.32 * stylo_score
+            fused = 0.55 * lm_val + 0.45 * stylo_score
         else:
             fused = stylo_score
 
-        if n_val is not None and lm_val is not None and abs(n_val - lm_val) > 0.45:
-            fused *= 0.86
-
-        # QuillBot v7.1 / GPTZero Information-Theoretic & Syntactic Consensus Gate:
-        # Triggers when low perplexity (<30.5) & high GLTR (>=85.8%) co-occur with elevated curvature (>-3.0)
-        # AND either uniform paragraph rhythm (local_cv < 0.27) or AI syntactic templates (stylo_score >= 0.22).
-        if ppl_val is not None and top100_val is not None:
-            if (
-                ppl_val < 30.5
-                and top100_val >= 0.858
-                and (curv_val is None or curv_val > -3.0)
-                and (local_cv < 0.27 or stylo_score >= 0.22)
-            ):
-                qb_prob = 0.46 + max(0.0, (30.5 - ppl_val) * 0.015) + max(0.0, (top100_val - 0.858) * 3.5) + max(0.0, (stylo_score - 0.14) * 0.45)
-                fused = max(fused, min(0.88, qb_prob))
-                if not any("predictable" in sg.lower() or "perplexity" in sg.lower() for sg in signals):
-                    signals.insert(0, "High token predictability & uniform sentence rhythm")
-        if stylo_score >= 0.34:
-            fused = max(fused, min(0.78, 0.32 + stylo_score * 0.65))
+        # Table rows (not part of prose windows) remain conservatively low unless explicitly flagged
+        if s.section == "table" and n_val is None:
+            fused = min(fused, 0.25)
 
         fused = round(max(0.0, min(1.0, fused)), 4)
 
         if fused >= 0.65:
             lbl = "ai_generated"
             if n_val is not None and n_val >= 0.65:
-                signals.insert(0, f"Neural RAID ensemble high AI likelihood ({int(n_val * 100)}%)")
-        elif fused >= 0.44:
+                signals.insert(0, f"Academic DeBERTa + GPTTrace neural ensemble high AI likelihood ({int(n_val * 100)}%)")
+        elif fused >= 0.50:
             lbl = "ai_paraphrased"
-            if n_val is not None and n_val >= 0.44:
-                signals.insert(0, f"Neural RAID ensemble moderate/mixed signal ({int(n_val * 100)}%)")
+            if n_val is not None and n_val >= 0.50:
+                signals.insert(0, f"Academic DeBERTa + GPTTrace neural ensemble AI/revised signal ({int(n_val * 100)}%)")
         elif fused >= 0.30:
             lbl = "low_ai_signal"
             signals.insert(0, f"Mild AI probability signal ({int(fused * 100)}%) — below high-confidence cutoff")
@@ -872,39 +1217,27 @@ def analyze_ai_content(
             )
         )
 
+    prose_sid_set = {s.id for s in prose_qual}
+    denom_words = max(1, sum(r.word_count for r in sentence_results if r.qualifies and r.sentence_id in prose_sid_set))
+
     ai_gen_words = sum(r.word_count for r in sentence_results if r.label == "ai_generated")
     ai_para_words = sum(r.word_count for r in sentence_results if r.label == "ai_paraphrased")
     ai_low_words = sum(r.word_count for r in sentence_results if r.label == "low_ai_signal")
 
-    ai_gen_pct = round((ai_gen_words / qual_words) * 100.0, 1)
-    ai_para_pct = round((ai_para_words / qual_words) * 100.0, 1)
-    ai_low_pct = round((ai_low_words / qual_words) * 100.0, 1)
+    ai_gen_pct = round(min(100.0, (ai_gen_words / denom_words) * 100.0), 1)
+    ai_para_pct = round(min(100.0, (ai_para_words / denom_words) * 100.0), 1)
+    ai_low_pct = round(min(100.0, (ai_low_words / denom_words) * 100.0), 1)
 
-    # Exact word-weighted continuous raw AI probability across all qualifying prose (never artificially zeroed!)
-    qual_results = [r for r in sentence_results if r.qualifies]
+    qual_results = [r for r in sentence_results if r.qualifies and r.sentence_id in prose_sid_set]
     raw_weighted_prob = (
-        sum(r.ai_probability * r.word_count for r in qual_results) / max(qual_words, 1)
+        sum(r.ai_probability * r.word_count for r in qual_results) / denom_words
     )
     raw_ai_signal_pct = round(raw_weighted_prob * 100.0, 1)
 
-    # Strictly monotonic word-weighted AI attribution across all qualifying sentences:
-    # - Likely AI / AI-Assisted (>=0.44): 100% of sentence words
-    # - Mild AI pattern (0.30..0.44)    : smooth proportional ramp (0% -> 45% of sentence words)
-    # - Human (<0.30)                   : 0% (never invents phantom AI % when 0 sentences are flagged!)
     flagged_ai_pct = round(min(100.0, ai_gen_pct + ai_para_pct), 1)
-    monotonic_ai_words = 0.0
-    for r in qual_results:
-        p = r.ai_probability
-        if p >= 0.44:
-            monotonic_ai_words += float(r.word_count)
-        elif p >= 0.30:
-            monotonic_ai_words += float(r.word_count) * (((p - 0.30) / 0.14) * 0.45)
-
-    combined_ai_pct = round(min(100.0, (monotonic_ai_words / max(qual_words, 1)) * 100.0), 1)
+    combined_ai_pct = flagged_ai_pct
     human_pct = round(max(0.0, 100.0 - combined_ai_pct), 1)
 
-    # Unfiltered dashboard display ALWAYS shows the exact numeric percentage (e.g. "7.4%", "18.2%", "72.0%")
-    # Turnitin PDF filter equivalent is stored separately in turnitin_display ("0%" / "*%" / "X%")
     if combined_ai_pct < 1.0:
         turnitin_display = "0%"
     elif combined_ai_pct < 20.0:
@@ -912,14 +1245,14 @@ def analyze_ai_content(
     else:
         turnitin_display = f"{round(combined_ai_pct)}%"
 
-    gemini_audit = None
     api_key = get_gemini_api_key(gemini_api_key)
+    gemini_audit = None
     if enable_gemini_critic and api_key:
-        _progress(66, "Running Gemini 2.5 Forensic Critic & Revision Coach...")
-        prose_sample = " ".join(s.text for s in qualifying)
+        _progress(66, "Running Gemini Forensic Critic & Revision Coach...")
+        prose_sample = " ".join(s.text for s in prose_qual)
         gemini_audit = _run_gemini_forensic_audit(prose_sample, api_key)
         if gemini_audit:
-            engines_used.append("llm:gemini-2.5-flash-critic")
+            engines_used.append("llm:gemini-forensic-critic")
 
     confidence = "high" if len(engines_used) >= 3 else ("moderate" if len(engines_used) == 2 else "offline_stylometry")
 

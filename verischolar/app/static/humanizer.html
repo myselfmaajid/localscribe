@@ -1,0 +1,2247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VeriScholar Stealth — Unlimited AI Humanizer &amp; Deep Scan Studio</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-alt: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --muted: #64748b;
+    --subtle: #94a3b8;
+    --accent: #111827;
+    --primary: #0284c7;
+    --primary-soft: #f0f9ff;
+    --success: #059669;
+    --success-soft: #ecfdf5;
+    --warn: #d97706;
+    --warn-soft: #fffbeb;
+    --danger: #e11d48;
+    --danger-soft: #fff1f2;
+    --purple: #7c3aed;
+    --purple-soft: #f5f3ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* Left Navigation Sidebar (StealthWriter-inspired clean light rail) */
+  .sidebar {
+    width: 248px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+  .brand-row {
+    padding: 16px 16px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: #111827;
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 13px;
+  }
+  .brand-name { font-weight: 800; font-size: 15px; letter-spacing: -0.2px; }
+  .brand-sub { font-size: 10.5px; color: var(--muted); }
+
+  .nav-section { padding: 12px 10px 4px; }
+  .nav-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--subtle);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 0 8px 6px;
+  }
+  .nav-item {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #334155;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-decoration: none;
+    margin-bottom: 2px;
+    transition: background 0.12s;
+  }
+  .nav-item:hover { background: var(--surface-alt); }
+  .nav-item.active { background: #f1f5f9; color: var(--text); font-weight: 700; }
+  .nav-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 99px;
+    background: var(--purple-soft);
+    color: var(--purple);
+  }
+
+  .history-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px;
+    border-top: 1px solid var(--border);
+    margin-top: 6px;
+  }
+  .history-list { flex: 1; overflow-y: auto; }
+  .hist-item {
+    padding: 8px 9px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    margin-bottom: 4px;
+    position: relative;
+  }
+  .hist-item:hover { background: var(--surface-alt); border-color: var(--border); }
+  .hist-preview {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 18px;
+  }
+  .hist-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .hist-del {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    border: none;
+    background: transparent;
+    color: var(--subtle);
+    cursor: pointer;
+    font-size: 11px;
+    display: none;
+  }
+  .hist-item:hover .hist-del { display: block; }
+
+  .sidebar-footer {
+    padding: 12px;
+    border-top: 1px solid var(--border);
+    background: #fafafa;
+  }
+  .unlimited-badge {
+    background: var(--success-soft);
+    border: 1px solid #a7f3d0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    color: #065f46;
+  }
+  .unlimited-badge strong { display: block; font-size: 12px; }
+
+  /* Main Content Shell */
+  .main-shell {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .topbar {
+    height: 48px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .breadcrumb strong { color: var(--text); }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+  .studio-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 28px 48px;
+  }
+  .studio-grid {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1080px) {
+    .studio-grid { grid-template-columns: 1fr; }
+  }
+
+  .page-header { margin-bottom: 14px; }
+  .page-title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .page-title-row h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+  .page-sub { font-size: 13px; color: var(--muted); }
+
+  /* Buttons */
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.14s ease;
+    text-decoration: none;
+  }
+  .btn:hover { background: var(--surface-alt); border-color: var(--border-strong); }
+  .btn-dark { background: #111827; color: #fff; border-color: #111827; }
+  .btn-dark:hover { background: #1f2937; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-primary:hover { background: #0369a1; }
+  .btn-magic { background: linear-gradient(135deg, #0f172a, #0284c7); color: #fff; border-color: transparent; }
+  .btn-magic:hover { filter: brightness(1.08); }
+  .btn-sm { padding: 5px 10px; font-size: 11.5px; }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  /* Editor Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15,23,42,0.03);
+    margin-bottom: 16px;
+  }
+  .editor-toolbar {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .level-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .toolbar-lbl { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .level-pills {
+    display: inline-flex;
+    background: var(--surface-alt);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    gap: 2px;
+  }
+  .lvl-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .lvl-btn:hover { color: var(--text); background: rgba(255,255,255,0.7); }
+  .lvl-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+  .level-desc { font-size: 12px; color: var(--muted); max-width: 250px; }
+
+  .model-pills {
+    display: inline-flex;
+    background: var(--surface-alt);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    gap: 2px;
+  }
+  .mdl-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .mdl-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+
+  .md-banner {
+    margin: 10px 16px 0;
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--warn-soft);
+    border: 1px solid #fde68a;
+    color: #92400e;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .textarea-wrap { padding: 12px 16px 6px; }
+  .input-area {
+    width: 100%;
+    min-height: 220px;
+    border: none;
+    outline: none;
+    resize: vertical;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text);
+    background: transparent;
+  }
+  .input-area::placeholder { color: var(--subtle); }
+
+  .editor-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .footer-left { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .footer-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .adv-toggle {
+    width: 100%;
+    padding: 9px 16px;
+    border: none;
+    border-top: 1px solid var(--border);
+    background: #fafafa;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 0 0 12px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .adv-toggle:hover { background: var(--surface-alt); color: var(--text); }
+  .adv-drawer {
+    padding: 14px 16px 16px;
+    border-top: 1px solid var(--border);
+    background: #fafafa;
+    border-radius: 0 0 12px 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 12px;
+  }
+  .field-lbl {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 5px;
+  }
+  select, input[type="text"] {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 12.5px;
+    background: #fff;
+    color: var(--text);
+  }
+
+  /* Output Studio Card */
+  .output-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .draft-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .draft-tab {
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .draft-tab.active { background: #111827; color: #fff; border-color: #111827; }
+  .view-tabs {
+    display: inline-flex;
+    background: var(--surface-alt);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    gap: 2px;
+  }
+  .view-tab {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .view-tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+
+  .output-body {
+    padding: 18px 20px;
+    font-size: 14.5px;
+    line-height: 1.75;
+    color: var(--text);
+    min-height: 170px;
+  }
+  .sent-span {
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 1px 3px;
+    transition: background 0.12s;
+  }
+  .sent-span:hover { background: #e0f2fe; }
+  .sent-span.selected { background: #bae6fd; outline: 2px solid #0284c7; }
+  .sent-span.ds-human { background: rgba(16, 185, 129, 0.13); border-bottom: 2px solid #10b981; }
+  .sent-span.ds-low { background: rgba(245, 158, 11, 0.15); border-bottom: 2px solid #f59e0b; }
+  .sent-span.ds-ai { background: rgba(225, 29, 72, 0.14); border-bottom: 2px solid #e11d48; }
+
+  .diff-del { background: #ffe4e6; color: #9f1239; text-decoration: line-through; padding: 1px 2px; border-radius: 3px; }
+  .diff-ins { background: #dcfce7; color: #166534; padding: 1px 2px; border-radius: 3px; }
+
+  /* Sentence Alternatives Popover Drawer */
+  .sent-drawer {
+    margin: 0 16px 14px;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid #bae6fd;
+    background: #f0f9ff;
+  }
+  .alt-option {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+    margin-top: 8px;
+    cursor: pointer;
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  .alt-option:hover { border-color: var(--primary); box-shadow: 0 1px 4px rgba(2,132,199,0.12); }
+  .alt-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .output-actions {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: #fafafa;
+    border-radius: 0 0 12px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* Right Detection Score Card */
+  .score-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    position: sticky;
+    top: 0;
+  }
+  .score-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .score-head h3 { font-size: 14px; font-weight: 700; }
+  .gauge-wrap { display: flex; flex-direction: column; align-items: center; padding: 10px 0 14px; }
+  .gauge-svg { width: 126px; height: 126px; transform: rotate(-90deg); }
+  .gauge-center {
+    margin-top: -86px;
+    margin-bottom: 30px;
+    text-align: center;
+  }
+  .gauge-pct { font-size: 25px; font-weight: 800; line-height: 1.1; }
+  .gauge-lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+
+  .delta-pill {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 11.5px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .signal-row { margin-bottom: 10px; }
+  .signal-top { display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 3px; color: #334155; }
+  .signal-bar { height: 6px; border-radius: 99px; background: var(--surface-alt); overflow: hidden; }
+  .signal-fill { height: 100%; border-radius: 99px; background: var(--primary); transition: width 0.3s ease; }
+
+  /* FAQ Accordion */
+  .faq-section { margin-top: 18px; }
+  .faq-title { font-size: 15px; font-weight: 700; margin-bottom: 3px; }
+  .faq-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+  .faq-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    margin-bottom: 6px;
+    overflow: hidden;
+  }
+  .faq-q {
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    padding: 11px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .faq-q:hover { background: #fafafa; }
+  .faq-a {
+    padding: 0 14px 12px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #475569;
+    display: none;
+  }
+  .faq-item.open .faq-a { display: block; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: #fff;
+    border-radius: 12px;
+    max-width: 560px;
+    width: 100%;
+    padding: 20px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+  }
+  .hidden { display: none !important; }
+  .pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 99px;
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+
+<!-- Left Sidebar -->
+<aside class="sidebar">
+  <div class="brand-row">
+    <div class="brand-icon">VS</div>
+    <div>
+      <div class="brand-name">VeriScholar</div>
+      <div class="brand-sub">Stealth Humanizer Studio</div>
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Tools</div>
+    <button class="nav-item active" id="navHumanizer" onclick="switchMode('humanizer')">
+      <span>✍️ Humanizer</span>
+    </button>
+    <button class="nav-item" id="navUltra" onclick="switchMode('ultra')">
+      <span>⚡ Ultra Loop</span>
+      <span class="nav-tag">Experimental</span>
+    </button>
+    <button class="nav-item" id="navDetector" onclick="switchMode('detector')">
+      <span>🔍 AI Detector</span>
+    </button>
+    <button class="nav-item" id="navAntiPlag" onclick="switchMode('antiplag')">
+      <span>📚 Anti-Plagiarism Paraphraser</span>
+      <span class="nav-tag" style="background:#fef3c7;color:#92400e;">WQU</span>
+    </button>
+    <button class="nav-item" id="navAiPolicy" onclick="switchMode('aipolicy')">
+      <span>⚖️ AI Policy &amp; Fact Grounder</span>
+      <span class="nav-tag" style="background:#eef2ff;color:#3730a3;">WQU</span>
+    </button>
+    <button class="nav-item" id="navWriting" onclick="switchMode('writing')">
+      <span>✍️ Academic Writing Coach</span>
+      <span class="nav-tag" style="background:#ecfdf5;color:#065f46;">WQU</span>
+    </button>
+    <a class="nav-item" href="/" title="Back to VeriScholar Turnitin-Style Report Studio">
+      <span>🎓 Turnitin Studio</span>
+      <span style="font-size:11px;color:var(--muted);">↗</span>
+    </a>
+  </div>
+
+  <div class="history-wrap">
+    <div class="nav-label" style="display:flex;justify-content:space-between;align-items:center;">
+      <span>Recent Runs</span>
+      <button onclick="loadHistory()" style="border:none;background:none;cursor:pointer;color:var(--muted);font-size:12px;">↻</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div style="font-size:11.5px;color:var(--subtle);padding:10px 6px;">No saved runs yet.</div>
+    </div>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="unlimited-badge">
+      <strong>∞ Unlimited Words · Free</strong>
+      Local DeBERTa + GPTTrace + Multi-LLM Waterfall
+    </div>
+  </div>
+</aside>
+
+<!-- Main Area -->
+<div class="main-shell">
+  <div class="topbar">
+    <div class="breadcrumb">Dashboard &rsaquo; <strong id="crumbTitle">Humanizer</strong></div>
+    <div class="topbar-right">
+      <span id="engineHealthBadge" class="pill" style="background:#dcfce7;color:#166534;">Multi-Provider Ready</span>
+      <a href="/" class="btn btn-sm">🎓 Open VeriScholar Plagiarism + AI Studio</a>
+    </div>
+  </div>
+
+  <div class="studio-scroll">
+    <div class="studio-grid">
+      <!-- Center Workspace -->
+      <div>
+        <div class="page-header">
+          <div class="page-title-row">
+            <h1 id="studioHeading">Humanizer</h1>
+            <button class="btn btn-sm" onclick="document.getElementById('howToModal').classList.add('open')">📖 How to use</button>
+          </div>
+          <div class="page-sub" id="studioSub">
+            Paste your AI-generated text (or upload a file) to humanize it with cross-tokenizer models and verify against V2 Deep Detection.
+          </div>
+        </div>
+
+        <!-- Input Editor Card -->
+        <div class="card" id="humanizerEditorCard">
+          <div class="editor-toolbar" id="humanizerToolbar">
+            <div class="level-group">
+              <span class="toolbar-lbl">Level</span>
+              <div class="level-pills" id="levelPills"></div>
+              <span class="level-desc" id="levelDesc">Heavy rewrite with maximum variation</span>
+            </div>
+            <div class="level-group">
+              <span class="toolbar-lbl">Model</span>
+              <div class="model-pills">
+                <button class="mdl-btn" data-model="ghost_mini" onclick="setModel('ghost_mini')">Stealth Mini</button>
+                <button class="mdl-btn active" data-model="ghost_pro" onclick="setModel('ghost_pro')">Stealth Pro</button>
+                <button class="mdl-btn" data-model="ghost_ultra" onclick="setModel('ghost_ultra')">Ultra Loop</button>
+                <button class="mdl-btn" data-model="offline" onclick="setModel('offline')">Offline</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="md-banner hidden" id="mdBanner">
+            <span id="mdBannerText">Markdown formatting detected.</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" id="btnMdMode" onclick="togglePreserveFormatting()">Preserve Formatting: ON</button>
+              <button class="btn btn-sm" onclick="applyStripMarkdownNow()">Strip Markdown Now</button>
+            </div>
+          </div>
+
+          <div class="textarea-wrap">
+            <textarea id="inputText" class="input-area" placeholder="Paste your AI-generated text here (no 1,000-word limit — paste essays, articles, or full chapters)..." oninput="onInputChanged()"></textarea>
+          </div>
+
+          <div class="editor-footer">
+            <div class="footer-left">
+              <span id="wordCountBadge"><strong>0</strong> words · ∞ Unlimited</span>
+              <label class="btn btn-sm" style="cursor:pointer;">
+                📎 Upload .docx/.pdf/.txt
+                <input type="file" id="fileUploadInput" accept=".pdf,.docx,.txt" class="hidden" onchange="handleFileUpload(event)" />
+              </label>
+              <button class="btn btn-sm" onclick="clearAll()">Clear</button>
+            </div>
+            <div class="footer-right">
+              <button class="btn" id="btnCheckAi" onclick="runCheckAi()">🔍 Check for AI</button>
+              <button class="btn btn-dark" id="btnHumanize" onclick="runHumanize('humanize')">✨ Humanize</button>
+            </div>
+          </div>
+
+          <button class="adv-toggle" id="advToggleBtn" onclick="toggleAdvDrawer()">
+            ⚙️ Advanced Settings <span id="advArrow">▾</span>
+          </button>
+          <div class="adv-drawer hidden" id="advDrawer">
+            <div>
+              <label class="field-lbl">Writing Style</label>
+              <select id="optStyle">
+                <option value="auto" selected>Auto-Detect</option>
+                <option value="academic">Academic / Research</option>
+                <option value="essay">Essay / Assignment</option>
+                <option value="article">Blog / Article</option>
+                <option value="business">Business / Report</option>
+                <option value="general">General / Casual</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-lbl">Readability</label>
+              <select id="optReadability">
+                <option value="university" selected>University</option>
+                <option value="high_school">High School</option>
+                <option value="professional">Professional</option>
+                <option value="conversational">Conversational</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-lbl">Draft Variations</label>
+              <select id="optDrafts">
+                <option value="1">1 Draft (Fastest)</option>
+                <option value="3" selected>3 Drafts (Recommended)</option>
+                <option value="5">5 Drafts (Maximum Choice)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-lbl">Detector Engine</label>
+              <select id="optDetector">
+                <option value="v2" selected>V2 Deep Ensemble (DeBERTa + GPTTrace + LM)</option>
+                <option value="v1">V1 Fast Scan (GPTTrace ONNX)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-lbl">Target AI Goal (Ultra Loop)</label>
+              <select id="optTargetAi">
+                <option value="5">&le; 5% AI</option>
+                <option value="10" selected>&le; 10% AI</option>
+                <option value="15">&le; 15% AI</option>
+                <option value="20">&le; 20% AI</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-lbl">Sentence Lock</label>
+              <select id="optLockSent">
+                <option value="false" selected>Off (Allow Burstiness Splits)</option>
+                <option value="true">On (Keep Exact Sentence Count)</option>
+              </select>
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <label class="field-lbl">Protected Keywords / Terms (comma-separated, never altered)</label>
+              <input type="text" id="optProtectedTerms" placeholder="e.g. VeriScholar, PCOS, IEEE 802.11, Section 4(b)" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Dedicated Scholarly Anti-Plagiarism Paraphraser & Audit Workspace -->
+        <div class="card hidden" id="antiPlagCard" style="padding:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <strong style="font-size:15px;">📚 3-Step Closed-Book Scholarly Paraphraser &amp; Originality Audit</strong>
+              <div style="font-size:12px;color:var(--muted);">Distills atomic ideas &rarr; rewrites blind with style flip &rarr; verifies &le;3 consecutive words, Google Test &amp; Citation Sandwich.</div>
+            </div>
+            <button class="btn btn-sm" onclick="runStandaloneAudit()">🛡️ Audit Full Text (Ratio + TEAT + Citations)</button>
+          </div>
+
+          <textarea id="apSourceText" class="input-area" style="min-height:135px;border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:10px;" placeholder="Paste the source passage or draft paragraph you want to paraphrase cleanly or audit..."></textarea>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">
+            <div>
+              <label class="field-lbl">Author(s)</label>
+              <input type="text" id="apAuthors" placeholder="e.g. Bell, David, and David Blanchflower" />
+            </div>
+            <div>
+              <label class="field-lbl">Year</label>
+              <input type="text" id="apYear" placeholder="e.g. 2020" />
+            </div>
+            <div>
+              <label class="field-lbl">Page(s)</label>
+              <input type="text" id="apPage" placeholder="e.g. 65" />
+            </div>
+            <div>
+              <label class="field-lbl">Citation Style</label>
+              <select id="apStyle">
+                <option value="mla" selected>MLA 9th (WQU Default)</option>
+                <option value="apa">APA 7th</option>
+                <option value="vancouver">Vancouver [1]</option>
+                <option value="chicago">Chicago Author-Date</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+            <div>
+              <label class="field-lbl">Source Title (optional)</label>
+              <input type="text" id="apTitle" placeholder="e.g. Young People and the Great Recession" />
+            </div>
+            <div>
+              <label class="field-lbl">Source URL (optional, for Google Test &amp; Reference)</label>
+              <input type="text" id="apUrl" placeholder="https://..." />
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px;">
+            <div>
+              <label class="field-lbl">Source Type</label>
+              <select id="apSrcType">
+                <option value="auto" selected>Auto-Detect</option>
+                <option value="book">Book (Print)</option>
+                <option value="ebook">Ebook (Online)</option>
+                <option value="journal">Journal Article</option>
+                <option value="youtube">YouTube Video</option>
+                <option value="code">Source Code / GitHub</option>
+                <option value="web">Web / Blog Post</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-lbl">Publisher / Journal / Platform</label>
+              <input type="text" id="apContainer" placeholder="e.g. MIT Press / GitHub" />
+            </div>
+            <div>
+              <label class="field-lbl">Vol / Issue / Version</label>
+              <input type="text" id="apVolVer" placeholder="e.g. vol 1, no 1 or v1.2" />
+            </div>
+            <div>
+              <label class="field-lbl">Pages / Upload Date</label>
+              <input type="text" id="apPagesDate" placeholder="e.g. 89-100 or 18 June 2013" />
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;gap:14px;font-size:12.5px;color:#334155;">
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+                <input type="checkbox" id="apSandwich" checked /> 🥪 Apply Citation Sandwich
+              </label>
+              <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+                <input type="checkbox" id="apGoogleTest" checked /> 🔎 Run Automated Google Test
+              </label>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn" onclick="buildCitationPair()" title="Generate both In-Text Citation AND Works Cited / Reference entry for Book, Ebook, Journal, YouTube, or Source Code">📇 Build In-Text + Reference Pair</button>
+              <button class="btn btn-dark" id="btnRunClosedBook" onclick="runStandaloneParaphrase()">📚 Run 3-Step Closed-Book Paraphrase</button>
+            </div>
+          </div>
+
+          <div id="apResultBox" class="hidden" style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px;"></div>
+          <div id="apAuditBox" class="hidden" style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px;"></div>
+        </div>
+
+        <!-- WQU Academic AI Policy, Peer-Reviewed Fact Grounder & Disclosure Workspace -->
+        <div class="card hidden" id="aiPolicyCard" style="padding:18px;">
+          <div style="margin-bottom:12px;">
+            <strong style="font-size:15px;">⚖️ WQU AI Policy Governance, Peer-Reviewed Fact Grounder &amp; Critical-Thinking Coach</strong>
+            <div style="font-size:12px;color:var(--muted);">Fixes AI weaknesses: verifies claims against OpenAlex/CrossRef/PubMed (Tier 1 vs Blogs), audits copy-paste + critical thinking depth, and generates mandatory AI citations + WQU Advantage Footnotes.</div>
+          </div>
+
+          <textarea id="aiPolText" class="input-area" style="min-height:130px;border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:10px;" placeholder="Paste AI output you want fact-checked against peer-reviewed journals OR your report draft to run the 8-point WQU AI Policy audit..."></textarea>
+
+          <textarea id="aiPolRawAi" class="input-area" style="min-height:74px;border:1px dashed var(--border);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px;" placeholder="(Optional) Paste original raw AI response here to test for verbatim copy-paste (<=3 consecutive word gate)..."></textarea>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:12px;">
+            <div>
+              <label class="field-lbl">Citation Style</label>
+              <select id="aiPolStyle">
+                <option value="mla" selected>MLA 9th</option>
+                <option value="apa">APA 7th</option>
+                <option value="chicago">Chicago</option>
+                <option value="vancouver">Vancouver [1]</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-lbl">Min Words (GWP optional)</label>
+              <input type="number" id="aiPolMinW" placeholder="e.g. 1000" />
+            </div>
+            <div>
+              <label class="field-lbl">Max Words (GWP optional)</label>
+              <input type="number" id="aiPolMaxW" placeholder="e.g. 2500" />
+            </div>
+            <div>
+              <label class="field-lbl">AI Tool Name</label>
+              <select id="aiPolTool">
+                <option value="ChatGPT" selected>ChatGPT (OpenAI)</option>
+                <option value="DeepSeek">DeepSeek</option>
+                <option value="Gemini">Gemini (Google)</option>
+                <option value="Claude">Claude (Anthropic)</option>
+                <option value="Copilot">Copilot (Microsoft)</option>
+                <option value="Perplexity">Perplexity AI</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <button class="btn btn-dark" id="btnGroundClaims" onclick="runClaimGrounder()">🔬 Verify Facts vs Peer-Reviewed Journals</button>
+            <button class="btn btn-primary" id="btnAuditAiPolicy" onclick="runAiPolicyAuditStudio()">⚖️ Run 8-Point WQU AI Policy Audit</button>
+            <button class="btn" onclick="runDisclosureGenerator()">📝 Generate AI Citation + Advantage Footnote</button>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
+            <div>
+              <label class="field-lbl">Model Version (optional)</label>
+              <input type="text" id="aiPolVer" placeholder="e.g. DeepSeek-R1 / GPT-4o" />
+            </div>
+            <div>
+              <label class="field-lbl">Prompt Topic Summary</label>
+              <input type="text" id="aiPolPrompt" placeholder="e.g. Summarize yield curve inversion evidence" />
+            </div>
+            <div>
+              <label class="field-lbl">AI Advantage Reason (WQU Footnote)</label>
+              <select id="aiPolAdvCat">
+                <option value="info_triage_accuracy" selected>Faster collection &amp; accuracy triage vs bibliography search</option>
+                <option value="outline_structuring">Creating initial report outline &amp; structure</option>
+                <option value="concept_comparison">Comparing competing theoretical models</option>
+                <option value="clarity_editing">Non-substantive grammar &amp; clarity polish</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="aiPolResultBox" class="hidden" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;"></div>
+        </div>
+
+        <!-- WQU Academic Writing Coach & Auto-Polish Workspace -->
+        <div class="card hidden" id="writingCard" style="padding:18px;">
+          <div style="margin-bottom:12px;">
+            <strong style="font-size:15px;">✍️ WQU Graduate Academic Writing Coach &amp; Auto-Polisher</strong>
+            <div style="font-size:12px;color:var(--muted);">Audits 3-part Introductions, Conclusion mirroring, Headings Rule of 2 + Title Case, Active vs Actor-Unknown Passive Voice, Metadiscourse balance, US spelling &amp; mechanics.</div>
+          </div>
+
+          <textarea id="wrtText" class="input-area" style="min-height:160px;border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:10px;" placeholder="Paste your assignment, thesis section, or essay (supports Markdown # headings and Works Cited) to audit or polish deterministically..."></textarea>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <button class="btn btn-dark" id="btnRunWritingAudit" onclick="runWritingAuditStudio()">📋 Run WQU Writing Audit (9-Point)</button>
+            <button class="btn btn-primary" id="btnRunWritingPolish" onclick="runWritingPolishStudio()">✨ Auto-Polish Mechanics (Quote-Safe)</button>
+          </div>
+
+          <div id="wrtResultBox" class="hidden" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;"></div>
+        </div>
+
+        <!-- Output Studio Card -->
+        <div class="card hidden" id="outputCard">
+          <div class="output-header">
+            <div class="draft-tabs" id="draftTabs"></div>
+            <div class="view-tabs">
+              <button class="view-tab active" data-view="interactive" onclick="setOutputView('interactive')">Interactive Sentences</button>
+              <button class="view-tab" data-view="deepscan" onclick="setOutputView('deepscan')">Deep Scan</button>
+              <button class="view-tab" data-view="diff" onclick="setOutputView('diff')">Diff View</button>
+              <button class="view-tab" data-view="plain" onclick="setOutputView('plain')">Plain Text</button>
+            </div>
+          </div>
+
+          <div class="output-body" id="outputBody"></div>
+
+          <!-- Click-Any-Sentence Fine-Tuning Drawer -->
+          <div class="sent-drawer hidden" id="sentDrawer">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong style="font-size:12.5px;color:#0369a1;">✏️ Fine-Tune Selected Sentence</strong>
+              <button class="btn btn-sm" onclick="closeSentDrawer()">✕</button>
+            </div>
+            <div id="sentOrigPreview" style="font-size:12px;color:#475569;margin-bottom:8px;"></div>
+            <div style="display:flex;gap:8px;margin-bottom:8px;">
+              <input type="text" id="sentManualInput" style="flex:1;" />
+              <button class="btn btn-primary btn-sm" onclick="applyManualSentenceEdit()">Apply Edit</button>
+              <button class="btn btn-magic btn-sm" id="btnGenAlts" onclick="fetchMoreSentenceAlts()">✨ Generate 5 Alternatives</button>
+            </div>
+            <div id="sentAltList"></div>
+          </div>
+
+          <div class="output-actions">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-sm" id="btnRehumanize" onclick="runHumanize('rehumanize')" title="Generate completely fresh drafts from the original input">↻ Rehumanize</button>
+              <button class="btn btn-sm" id="btnHumanizeMore" onclick="runHumanize('humanize_more')" title="Re-run from original at +2 higher rewrite intensity">⚡ Humanize More</button>
+              <button class="btn btn-sm" id="btnRehumanizeOut" onclick="runHumanize('rehumanize_output')" title="Target remaining flagged sentences in current output while anchoring meaning to original">🔁 Re-humanize Output</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-sm" onclick="polishActiveDraftWqu(this)" title="Apply WQU American spelling, Title Case headings, single sentence spacing &amp; formal punctuation">✨ Polish WQU Mechanics</button>
+              <button class="btn btn-sm" onclick="copyOutput(this)">📋 Copy</button>
+              <button class="btn btn-sm" onclick="downloadOutputTxt()">⬇ .txt</button>
+              <button class="btn btn-sm" onclick="downloadOutputDocx()">⬇ .docx</button>
+              <button class="btn btn-primary btn-sm" id="btnSendTurnitin" onclick="sendToTurnitinStudio()">🎓 Full Plagiarism + Turnitin Report</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- FAQ Accordion (matches all StealthWriter FAQ topics) -->
+        <div class="faq-section">
+          <div class="faq-title">Humanize AI text FAQ</div>
+          <div class="faq-sub">Everything about rewrite levels, models, iteration controls, and built-in V1/V2 scanning.</div>
+          <div id="faqList"></div>
+        </div>
+      </div>
+
+      <!-- Right Detection Score Panel -->
+      <aside class="score-card">
+        <div class="score-head">
+          <h3>Detection Score</h3>
+          <select id="rightDetectorSelect" style="width:auto;padding:4px 8px;font-size:11.5px;" onchange="syncDetectorSelect()">
+            <option value="v2" selected>V2 Deep</option>
+            <option value="v1">V1 Fast</option>
+          </select>
+        </div>
+
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="10"></circle>
+            <circle id="gaugeArc" cx="60" cy="60" r="50" fill="none" stroke="#cbd5e1" stroke-width="10"
+                    stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-pct" id="gaugeHumanPct">--</div>
+            <div class="gauge-lbl" id="gaugeSubLbl">No score yet</div>
+          </div>
+        </div>
+
+        <div style="text-align:center;">
+          <span class="delta-pill hidden" id="deltaPill"></span>
+        </div>
+
+        <div id="scoreHint" style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:12px;">
+          Click "Check for AI" or "Humanize" to inspect V2 Deep Detection signals.
+        </div>
+
+        <div id="signalBarsWrap" class="hidden">
+          <div class="signal-row">
+            <div class="signal-top"><span>AI Signal Probability</span><strong id="sigAiPct">0%</strong></div>
+            <div class="signal-bar"><div class="signal-fill" id="barAiPct" style="width:0%;background:#e11d48;"></div></div>
+          </div>
+          <div class="signal-row">
+            <div class="signal-top"><span>Meaning Preservation</span><strong id="sigMeaning">--</strong></div>
+            <div class="signal-bar"><div class="signal-fill" id="barMeaning" style="width:0%;background:#059669;"></div></div>
+          </div>
+          <div class="signal-row">
+            <div class="signal-top"><span>Burstiness (Rhythm CV)</span><strong id="sigBurst">--</strong></div>
+            <div class="signal-bar"><div class="signal-fill" id="barBurst" style="width:0%;background:#0284c7;"></div></div>
+          </div>
+          <div class="signal-row">
+            <div class="signal-top"><span>Perplexity (Sweet Spot)</span><strong id="sigPpl">--</strong></div>
+            <div class="signal-bar"><div class="signal-fill" id="barPpl" style="width:0%;background:#7c3aed;"></div></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#334155;padding:8px 0;border-top:1px solid var(--border);margin-top:6px;">
+            <span>Facts &amp; Citations Lock</span>
+            <strong id="sigFacts">--</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#334155;padding-bottom:8px;border-bottom:1px solid var(--border);">
+            <span>AI-isms Stripped</span>
+            <strong id="sigIsms">--</strong>
+          </div>
+        </div>
+
+        <button class="btn btn-sm" id="btnRescanOutput" style="width:100%;justify-content:center;margin-top:10px;" onclick="rescanCurrentOutput()">
+          🔍 Rescan Current Text
+        </button>
+
+        <div id="traceBox" class="hidden" style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+          <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Agent Execution Trace</div>
+          <div id="traceList" style="font-size:11px;color:#475569;max-height:190px;overflow-y:auto;"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- How-to-Use Modal -->
+<div class="modal-backdrop" id="howToModal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3>📖 How to Use VeriScholar Stealth Humanizer</h3>
+      <button class="btn btn-sm" onclick="document.getElementById('howToModal').classList.remove('open')">✕</button>
+    </div>
+    <ol style="margin-left:18px;font-size:13px;line-height:1.65;color:#334155;">
+      <li><strong>Paste or upload any length text</strong> (no 1,000-word cap — long documents are chunked automatically).</li>
+      <li>Pick a <strong>Level (1–10)</strong> and <strong>Model</strong>: <em>Stealth Mini</em> (fast), <em>Stealth Pro</em> (rotates Groq + Mistral + Gemini tokenizers), or <em>Ultra Loop</em> (bounded multi-pass refinement).</li>
+      <li>Click <strong>Humanize</strong>, compare Draft Tabs, switch to <strong>Deep Scan</strong> or <strong>Diff View</strong>, and click <strong>any sentence</strong> to pick from 5 scored alternatives.</li>
+      <li>Use <strong>Rehumanize</strong> (fresh run), <strong>Humanize More</strong> (+2 intensity), or <strong>Re-humanize Output</strong> (targets stubborn sentences while locking meaning to the original).</li>
+      <li>Export as clean <strong>.docx</strong> or click <strong>Full Plagiarism + Turnitin Report</strong> to generate a complete Turnitin-style PDF.</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+const LEVEL_DESCS = {
+  1: "Minimal cleanup keeping original wording",
+  2: "Subtle phrasing fixes with low variation",
+  3: "Light rewrite with mild rhythm shift",
+  4: "Balanced restructuring with natural tone",
+  5: "Standard humanize balancing flow and safety",
+  6: "Stronger clause restructuring & burstiness",
+  7: "Deep stealth targeting strict AI detectors",
+  8: "Heavy rewrite with maximum variation",
+  9: "Aggressive structural overhaul",
+  10: "Maximum adversarial entropy + fact lock"
+};
+
+const FAQS = [
+  ["What's the difference between Stealth Mini, Stealth Pro, and Ultra Loop?",
+   "Stealth Mini runs a fast single-pass rewrite ranked by GPTTrace ONNX. Stealth Pro generates multiple drafts across rotated Groq, Mistral, and Gemini model families (cross-tokenizer diversity) and validates with the V2 Deep Ensemble. Ultra Loop runs a bounded iterative refinement loop until your target AI threshold is reached."],
+  ["What's the difference between Rehumanize, Humanize More, and Re-humanize Output?",
+   "Rehumanize starts fresh from your original input with a new provider rotation for completely different drafts. Humanize More re-runs your original input at +2 higher rewrite level. Re-humanize Output refines remaining flagged sentences in your current output while anchoring citations and meaning to your original text."],
+  ["Can I fine-tune individual sentences?",
+   "Yes. In Interactive Sentences or Deep Scan view, click any sentence in the output to swap between precomputed draft variants, edit manually, or generate 5 freshly scored alternatives."],
+  ["Why am I seeing a markdown warning?",
+   "When headings (#), bullet lists, bold markers, or code blocks are detected, Preservation Mode locks code, links, and list prefixes so your layout stays intact. You can toggle Strip Markdown anytime if you want plain prose."],
+  ["What's the difference between V2 Deep and V1 Fast AI detectors?",
+   "V2 Deep runs VeriScholar's full academic ensemble (Lukkinen 3x DeBERTa OR-ensemble + GPTTrace INT8 ONNX + DistilGPT-2 Perplexity/GLTR/Fast-DetectGPT + 40-pattern AI-ism audit). V1 Fast runs GPTTrace ONNX + Stylometry for sub-second checks."],
+  ["The output still feels stiff or shows AI signals. What should I do?",
+   "Try raising the Level to 8-10, disabling Sentence Lock in Advanced Settings so long uniform sentences can split into varied lengths, or running Ultra Loop / Re-humanize Output."],
+  ["Is there a 1,000-word limit or subscription cost?",
+   "No. VeriScholar Stealth Humanizer has zero word limits and zero subscription fees — long documents are split into ~300-word paragraph-aligned chunks and processed in parallel, with an offline deterministic engine if cloud APIs are unavailable."]
+];
+
+let currentLevel = 8;
+let currentModel = 'ghost_pro';
+let preserveFormatting = true;
+let currentRun = null;
+let currentDraftIdx = 0;
+let currentView = 'interactive';
+let selectedSentIdx = null;
+let seedOffset = 0;
+let lastScanOnly = null;
+
+function esc(s){ const d=document.createElement('div'); d.textContent=s??''; return d.innerHTML; }
+
+function initUI(){
+  const pills = document.getElementById('levelPills');
+  pills.innerHTML = Array.from({length: 10}, (_, i) => i + 1).map(n =>
+    `<button class="lvl-btn ${n===currentLevel?'active':''}" onclick="setLevel(${n})">${n}</button>`
+  ).join('');
+  document.getElementById('levelDesc').textContent = LEVEL_DESCS[currentLevel];
+
+  const faqBox = document.getElementById('faqList');
+  faqBox.innerHTML = FAQS.map(([q, a], idx) => `
+    <div class="faq-item" id="faq_${idx}">
+      <button class="faq-q" onclick="document.getElementById('faq_${idx}').classList.toggle('open')">
+        <span>${esc(q)}</span><span>▾</span>
+      </button>
+      <div class="faq-a">${esc(a)}</div>
+    </div>`).join('');
+
+  checkHealth();
+  loadHistory();
+  checkPrefillJob();
+}
+
+function setLevel(n){
+  currentLevel = n;
+  document.querySelectorAll('.lvl-btn').forEach((b, idx) => b.classList.toggle('active', idx + 1 === n));
+  document.getElementById('levelDesc').textContent = LEVEL_DESCS[n] || '';
+}
+
+function setModel(m){
+  currentModel = m;
+  document.querySelectorAll('.mdl-btn').forEach(b => b.classList.toggle('active', b.dataset.model === m));
+}
+
+function switchMode(mode){
+  document.getElementById('navHumanizer').classList.toggle('active', mode === 'humanizer');
+  document.getElementById('navUltra').classList.toggle('active', mode === 'ultra');
+  document.getElementById('navDetector').classList.toggle('active', mode === 'detector');
+  document.getElementById('navAntiPlag').classList.toggle('active', mode === 'antiplag');
+  document.getElementById('navAiPolicy').classList.toggle('active', mode === 'aipolicy');
+  document.getElementById('navWriting').classList.toggle('active', mode === 'writing');
+
+  const isAntiPlag = (mode === 'antiplag');
+  const isAiPolicy = (mode === 'aipolicy');
+  const isWriting = (mode === 'writing');
+  document.getElementById('humanizerEditorCard').classList.toggle('hidden', isAntiPlag || isAiPolicy || isWriting);
+  document.getElementById('antiPlagCard').classList.toggle('hidden', !isAntiPlag);
+  document.getElementById('aiPolicyCard').classList.toggle('hidden', !isAiPolicy);
+  document.getElementById('writingCard').classList.toggle('hidden', !isWriting);
+  if (isAntiPlag || isAiPolicy || isWriting) document.getElementById('outputCard').classList.add('hidden');
+
+  if (mode === 'ultra'){
+    setModel('ghost_ultra');
+    setLevel(9);
+    document.getElementById('studioHeading').textContent = 'Ultra Loop (Experimental)';
+    document.getElementById('crumbTitle').textContent = 'Ultra Loop';
+    document.getElementById('humanizerToolbar').classList.remove('hidden');
+  } else if (mode === 'detector'){
+    document.getElementById('studioHeading').textContent = 'AI Detector';
+    document.getElementById('crumbTitle').textContent = 'AI Detector';
+  } else if (mode === 'antiplag'){
+    document.getElementById('studioHeading').textContent = 'Anti-Plagiarism Paraphraser';
+    document.getElementById('crumbTitle').textContent = 'Anti-Plagiarism Paraphraser';
+  } else if (mode === 'aipolicy'){
+    document.getElementById('studioHeading').textContent = 'AI Policy & Fact Grounder';
+    document.getElementById('crumbTitle').textContent = 'AI Policy & Fact Grounder';
+  } else if (mode === 'writing'){
+    document.getElementById('studioHeading').textContent = 'Academic Writing Coach';
+    document.getElementById('crumbTitle').textContent = 'Academic Writing Coach';
+  } else {
+    document.getElementById('studioHeading').textContent = 'Humanizer';
+    document.getElementById('crumbTitle').textContent = 'Humanizer';
+  }
+}
+
+function toggleAdvDrawer(){
+  const d = document.getElementById('advDrawer');
+  const open = d.classList.toggle('hidden');
+  document.getElementById('advArrow').textContent = open ? '▾' : '▴';
+}
+
+function syncDetectorSelect(){
+  document.getElementById('optDetector').value = document.getElementById('rightDetectorSelect').value;
+}
+
+function onInputChanged(){
+  const txt = document.getElementById('inputText').value;
+  const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+  document.getElementById('wordCountBadge').innerHTML = `<strong>${words.toLocaleString()}</strong> words · ∞ Unlimited`;
+
+  const hasMd = /(^\s{0,3}#{1,6}\s+\S|^\s*[-*+]\s+\S|^\s*\d+[\.\)]\s+\S|\*\*[^*\n]+\*\*|`[^`\n]+`|```)/m.test(txt);
+  const banner = document.getElementById('mdBanner');
+  banner.classList.toggle('hidden', !hasMd);
+}
+
+function togglePreserveFormatting(){
+  preserveFormatting = !preserveFormatting;
+  document.getElementById('btnMdMode').textContent = `Preserve Formatting: ${preserveFormatting ? 'ON' : 'OFF'}`;
+}
+
+function applyStripMarkdownNow(){
+  const box = document.getElementById('inputText');
+  box.value = box.value
+    .replace(/```[\s\S]*?```/g, m => m.replace(/```/g, '').trim())
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => a || b)
+    .replace(/`([^`]+)`/g, '$1');
+  onInputChanged();
+}
+
+function clearAll(){
+  document.getElementById('inputText').value = '';
+  currentRun = null;
+  lastScanOnly = null;
+  document.getElementById('outputCard').classList.add('hidden');
+  resetScoreCard();
+  onInputChanged();
+}
+
+async function handleFileUpload(ev){
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res = await fetch('/api/humanizer/extract_file', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Extract failed');
+    document.getElementById('inputText').value = data.text || '';
+    onInputChanged();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    ev.target.value = '';
+  }
+}
+
+function getProtectedTerms(){
+  return (document.getElementById('optProtectedTerms').value || '')
+    .split(',').map(x => x.trim()).filter(Boolean);
+}
+
+function setBusy(busy, label){
+  const btnH = document.getElementById('btnHumanize');
+  const btnC = document.getElementById('btnCheckAi');
+  btnH.disabled = busy;
+  btnC.disabled = busy;
+  btnH.textContent = busy ? (label || '⏳ Processing...') : '✨ Humanize';
+}
+
+async function runCheckAi(){
+  const txt = document.getElementById('inputText').value.trim();
+  if (!txt){ alert('Paste some text first.'); return; }
+  const det = document.getElementById('optDetector').value;
+  document.getElementById('rightDetectorSelect').value = det;
+  setBusy(true, '🔍 Scanning...');
+  try {
+    const res = await fetch('/api/humanizer/check', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text: txt, detector_version: det }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Check failed');
+    lastScanOnly = data;
+    updateScoreCardFromScan(data, null, null);
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function runHumanize(action){
+  const origInput = document.getElementById('inputText').value.trim();
+  if (!origInput){ alert('Paste some text to humanize first.'); return; }
+
+  let payloadText = origInput;
+  let originalAnchor = currentRun ? currentRun.original_text : origInput;
+  if (action === 'humanize') {
+    seedOffset = 0;
+    originalAnchor = origInput;
+  } else if (action === 'rehumanize') {
+    seedOffset += 1;
+    payloadText = originalAnchor;
+  } else if (action === 'humanize_more') {
+    payloadText = originalAnchor;
+  } else if (action === 'rehumanize_output') {
+    payloadText = getActiveDraft()?.text || origInput;
+    seedOffset += 1;
+  }
+
+  const det = document.getElementById('optDetector').value;
+  document.getElementById('rightDetectorSelect').value = det;
+  setBusy(true, currentModel === 'ghost_ultra' ? '⚡ Ultra Loop Running...' : '✨ Humanizing...');
+
+  try {
+    const res = await fetch('/api/humanizer/run', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        text: payloadText,
+        original_text: originalAnchor,
+        action,
+        level: currentLevel,
+        model_tier: currentModel,
+        style: document.getElementById('optStyle').value,
+        readability: document.getElementById('optReadability').value,
+        num_drafts: parseInt(document.getElementById('optDrafts').value, 10),
+        detector_version: det,
+        preserve_formatting: preserveFormatting,
+        lock_sentence_count: document.getElementById('optLockSent').value === 'true',
+        protected_terms: getProtectedTerms(),
+        target_ai_percent: parseFloat(document.getElementById('optTargetAi').value),
+        seed_offset: seedOffset,
+        baseline_ai_percent: currentRun ? currentRun.before_ai_percent : null,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Humanization failed');
+    currentRun = data;
+    currentDraftIdx = 0;
+    selectedSentIdx = null;
+    seedOffset = data.seed_offset || seedOffset;
+    if (action === 'humanize_more' && data.level) setLevel(data.level);
+    renderOutputStudio();
+    loadHistory();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function getActiveDraft(){
+  if (!currentRun || !currentRun.drafts?.length) return null;
+  return currentRun.drafts[currentDraftIdx] || currentRun.drafts[0];
+}
+
+function setOutputView(v){
+  currentView = v;
+  document.querySelectorAll('.view-tab').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  renderOutputBody();
+}
+
+function selectDraft(idx){
+  currentDraftIdx = idx;
+  selectedSentIdx = null;
+  closeSentDrawer();
+  renderOutputStudio();
+}
+
+function renderOutputStudio(){
+  if (!currentRun) return;
+  document.getElementById('outputCard').classList.remove('hidden');
+
+  const tabs = document.getElementById('draftTabs');
+  tabs.innerHTML = currentRun.drafts.map((d, i) => `
+    <button class="draft-tab ${i===currentDraftIdx?'active':''}" onclick="selectDraft(${i})">
+      Draft ${d.draft_index}${d.is_best ? ' ★' : ''}
+      <span style="font-size:10.5px;opacity:0.85;">(${Math.round(d.human_percent)}% Human)</span>
+    </button>
+  `).join('');
+
+  const draft = getActiveDraft();
+  updateScoreCardFromScan(draft.scan, draft, currentRun);
+  renderTrace(currentRun.trace || []);
+  renderOutputBody();
+}
+
+function renderOutputBody(){
+  const draft = getActiveDraft();
+  const box = document.getElementById('outputBody');
+  if (!draft){ box.innerHTML = ''; return; }
+
+  if (currentView === 'plain'){
+    box.innerHTML = `<div style="white-space:pre-wrap;">${esc(draft.text)}</div>`;
+    return;
+  }
+
+  if (currentView === 'diff'){
+    const ops = draft.diff || [];
+    box.innerHTML = `<div style="white-space:pre-wrap;">${ops.map(o => {
+      if (o.op === 'delete') return `<span class="diff-del">${esc(o.text)}</span>`;
+      if (o.op === 'insert') return `<span class="diff-ins">${esc(o.text)}</span>`;
+      return esc(o.text);
+    }).join('')}</div>`;
+    return;
+  }
+
+  // Interactive Sentences or Deep Scan Highlights
+  const sents = splitSentencesDisplay(draft.text);
+  const scanSents = draft.scan?.sentences || [];
+  box.innerHTML = sents.map((s, idx) => {
+    let cls = 'sent-span';
+    if (idx === selectedSentIdx) cls += ' selected';
+    if (currentView === 'deepscan'){
+      const matched = scanSents.find(x => x.text && (x.text.trim() === s.trim() || s.includes(x.text.trim().slice(0, 35))));
+      const prob = matched ? matched.ai_probability : 0.15;
+      cls += prob >= 0.50 ? ' ds-ai' : (prob >= 0.30 ? ' ds-low' : ' ds-human');
+    }
+    return `<span class="${cls}" onclick="openSentenceDrawer(${idx})">${esc(s)}</span> `;
+  }).join('');
+}
+
+function splitSentencesDisplay(text){
+  return (text || '').split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
+}
+
+function openSentenceDrawer(idx){
+  const draft = getActiveDraft();
+  if (!draft) return;
+  selectedSentIdx = idx;
+  renderOutputBody();
+
+  const sents = splitSentencesDisplay(draft.text);
+  const origSents = splitSentencesDisplay(currentRun?.original_text || '');
+  const curSent = sents[idx] || '';
+  const origSent = origSents[idx] || curSent;
+
+  document.getElementById('sentDrawer').classList.remove('hidden');
+  document.getElementById('sentOrigPreview').innerHTML = `<strong>Current:</strong> ${esc(curSent)}`;
+  document.getElementById('sentManualInput').value = curSent;
+
+  const pre = currentRun?.sentence_alternatives?.[String(idx)] || [];
+  renderSentAltList(pre);
+}
+
+function closeSentDrawer(){
+  document.getElementById('sentDrawer').classList.add('hidden');
+  selectedSentIdx = null;
+  renderOutputBody();
+}
+
+function renderSentAltList(alts){
+  const box = document.getElementById('sentAltList');
+  if (!alts || !alts.length){
+    box.innerHTML = `<div style="font-size:12px;color:var(--muted);">Click "✨ Generate 5 Alternatives" to get scored sentence variations.</div>`;
+    return;
+  }
+  box.innerHTML = alts.map((a, i) => `
+    <div class="alt-option" onclick="swapSentenceFromAlt(${i})" data-alt-text="${esc(a.text)}">
+      <div style="font-size:13px;color:var(--text);">${esc(a.text)}</div>
+      <div class="alt-meta">
+        <span>${a.human_percent != null ? `<strong>${a.human_percent}% Human</strong>` : 'Draft variant'} · Meaning ${Math.round((a.semantic_sim||0)*100)}%</span>
+        <span style="color:var(--primary);font-weight:700;">Use this ↗</span>
+      </div>
+    </div>
+  `).join('');
+  box._alts = alts;
+}
+
+function swapSentenceFromAlt(altIdx){
+  const box = document.getElementById('sentAltList');
+  const alt = box._alts?.[altIdx];
+  if (!alt) return;
+  replaceSelectedSentenceText(alt.text);
+}
+
+function applyManualSentenceEdit(){
+  const val = document.getElementById('sentManualInput').value.trim();
+  if (!val) return;
+  replaceSelectedSentenceText(val);
+}
+
+function replaceSelectedSentenceText(newSent){
+  const draft = getActiveDraft();
+  if (!draft || selectedSentIdx === null) return;
+  const sents = splitSentencesDisplay(draft.text);
+  const oldSent = sents[selectedSentIdx];
+  if (!oldSent) return;
+  draft.text = draft.text.replace(oldSent, newSent);
+  document.getElementById('sentOrigPreview').innerHTML = `<strong>Current:</strong> ${esc(newSent)}`;
+  document.getElementById('sentManualInput').value = newSent;
+  renderOutputBody();
+  rescanCurrentOutput();
+}
+
+async function fetchMoreSentenceAlts(){
+  const draft = getActiveDraft();
+  if (!draft || selectedSentIdx === null) return;
+  const sents = splitSentencesDisplay(draft.text);
+  const origSents = splitSentencesDisplay(currentRun?.original_text || '');
+  const curSent = sents[selectedSentIdx] || '';
+  const origSent = origSents[selectedSentIdx] || curSent;
+  const ctxBefore = sents.slice(Math.max(0, selectedSentIdx - 2), selectedSentIdx).join(' ');
+  const ctxAfter = sents.slice(selectedSentIdx + 1, selectedSentIdx + 3).join(' ');
+
+  const btn = document.getElementById('btnGenAlts');
+  btn.disabled = true;
+  btn.textContent = '⏳ Generating 5...';
+  try {
+    const res = await fetch('/api/humanizer/sentence_alternatives', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        sentence: curSent,
+        original_sentence: origSent,
+        context_before: ctxBefore,
+        context_after: ctxAfter,
+        level: currentLevel,
+        style: document.getElementById('optStyle').value,
+        readability: document.getElementById('optReadability').value,
+        protected_terms: getProtectedTerms(),
+        count: 5,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed');
+    renderSentAltList(data.alternatives || []);
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ Generate 5 Alternatives';
+  }
+}
+
+async function rescanCurrentOutput(){
+  const draft = getActiveDraft();
+  const txt = draft ? draft.text : document.getElementById('inputText').value.trim();
+  if (!txt) return;
+  const det = document.getElementById('rightDetectorSelect').value;
+  try {
+    const res = await fetch('/api/humanizer/check', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text: txt, detector_version: det }),
+    });
+    const scan = await res.json();
+    if (!res.ok) throw new Error(scan.detail || 'Scan failed');
+    if (draft){
+      draft.scan = scan;
+      draft.ai_percent = scan.overall_ai_percent;
+      draft.human_percent = scan.human_percent;
+      renderOutputStudio();
+    } else {
+      updateScoreCardFromScan(scan, null, null);
+    }
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+function resetScoreCard(){
+  document.getElementById('gaugeHumanPct').textContent = '--';
+  document.getElementById('gaugeSubLbl').textContent = 'No score yet';
+  document.getElementById('gaugeArc').style.strokeDashoffset = '314.16';
+  document.getElementById('gaugeArc').style.stroke = '#cbd5e1';
+  document.getElementById('deltaPill').classList.add('hidden');
+  document.getElementById('signalBarsWrap').classList.add('hidden');
+  document.getElementById('scoreHint').classList.remove('hidden');
+  document.getElementById('traceBox').classList.add('hidden');
+}
+
+function updateScoreCardFromScan(scan, draft, run){
+  if (!scan) return;
+  const humanPct = Math.round(scan.human_percent ?? (100 - (scan.overall_ai_percent || 0)));
+  const aiPct = Number(scan.overall_ai_percent ?? 0);
+  const color = humanPct >= 85 ? '#059669' : (humanPct >= 55 ? '#d97706' : '#e11d48');
+
+  const circ = 314.16;
+  const offset = circ - (circ * Math.max(0, Math.min(100, humanPct)) / 100);
+  const arc = document.getElementById('gaugeArc');
+  arc.style.strokeDashoffset = String(offset);
+  arc.style.stroke = color;
+
+  document.getElementById('gaugeHumanPct').textContent = `${humanPct}%`;
+  document.getElementById('gaugeHumanPct').style.color = color;
+  document.getElementById('gaugeSubLbl').textContent = `Human (${aiPct.toFixed(1)}% AI)`;
+
+  const dp = document.getElementById('deltaPill');
+  if (run && run.before_ai_percent != null){
+    dp.classList.remove('hidden');
+    dp.textContent = `AI: ${run.before_ai_percent}% → ${aiPct.toFixed(1)}%`;
+    dp.style.background = aiPct < run.before_ai_percent ? '#ecfdf5' : '#fff7ed';
+    dp.style.color = aiPct < run.before_ai_percent ? '#065f46' : '#9a3412';
+  } else {
+    dp.classList.add('hidden');
+  }
+
+  document.getElementById('scoreHint').classList.add('hidden');
+  document.getElementById('signalBarsWrap').classList.remove('hidden');
+
+  document.getElementById('sigAiPct').textContent = `${aiPct.toFixed(1)}%`;
+  document.getElementById('barAiPct').style.width = `${Math.min(100, aiPct)}%`;
+
+  const simPct = draft?.semantic_sim != null ? `${Math.round(draft.semantic_sim * 100)}%` : '100% (Source)';
+  document.getElementById('sigMeaning').textContent = simPct;
+  document.getElementById('barMeaning').style.width = `${draft?.semantic_sim != null ? Math.round(draft.semantic_sim * 100) : 100}%`;
+
+  const cv = scan.document_metrics?.burstiness_cv;
+  document.getElementById('sigBurst').textContent = cv != null ? cv.toFixed(2) : '--';
+  document.getElementById('barBurst').style.width = `${cv != null ? Math.min(100, Math.round(cv * 160)) : 0}%`;
+
+  const ppl = scan.document_metrics?.avg_perplexity;
+  document.getElementById('sigPpl').textContent = ppl != null ? String(ppl) : '--';
+  document.getElementById('barPpl').style.width = `${ppl != null ? Math.min(100, Math.round((ppl / 110) * 100)) : 0}%`;
+
+  document.getElementById('sigFacts').textContent = draft ? (draft.facts_ok ? '100% Preserved ✓' : 'Check Missing') : 'Source Intact';
+  document.getElementById('sigIsms').textContent = draft ? `${draft.ai_isms_removed} removed (${scan.ai_isms_count} left)` : `${scan.ai_isms_count} found`;
+}
+
+function renderTrace(trace){
+  const box = document.getElementById('traceBox');
+  const list = document.getElementById('traceList');
+  if (!trace.length){ box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  list.innerHTML = trace.map(t => `
+    <div style="padding:5px 0;border-bottom:1px dashed var(--border);">
+      <div><strong>${esc(t.step)}</strong> · ${esc(t.model)} (${Math.round(t.latency_ms || 0)}ms)</div>
+      <div style="color:var(--muted);">${esc(t.note)}</div>
+    </div>
+  `).join('');
+}
+
+function copyOutput(btn){
+  const draft = getActiveDraft();
+  if (!draft) return;
+  navigator.clipboard.writeText(draft.text);
+  const old = btn.textContent;
+  btn.textContent = '✓ Copied!';
+  setTimeout(() => btn.textContent = old, 1400);
+}
+
+function downloadOutputTxt(){
+  const draft = getActiveDraft();
+  if (!draft) return;
+  const blob = new Blob([draft.text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `VeriScholar_Humanized_${currentRun?.run_id || 'output'}.txt`;
+  a.click();
+}
+
+async function downloadOutputDocx(){
+  const draft = getActiveDraft();
+  if (!draft) return;
+  const res = await fetch('/api/humanizer/export_docx', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ text: draft.text, title: `Humanized_${currentRun?.run_id || 'Document'}` }),
+  });
+  if (!res.ok){ alert('Export failed'); return; }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `VeriScholar_Humanized_${currentRun?.run_id || 'Document'}.docx`;
+  a.click();
+}
+
+async function sendToTurnitinStudio(){
+  const draft = getActiveDraft();
+  if (!draft) return;
+  const btn = document.getElementById('btnSendTurnitin');
+  btn.disabled = true;
+  btn.textContent = '⏳ Starting Full Scan...';
+  try {
+    const fd = new FormData();
+    fd.append('text', draft.text);
+    fd.append('title', `Humanized_${currentRun?.run_id || 'Text'}.txt`);
+    fd.append('ai_mode', 'deep');
+    const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+    const job = await res.json();
+    if (!res.ok) throw new Error(job.detail || 'Failed to start scan');
+    window.location.href = `/?job=${encodeURIComponent(job.id)}`;
+  } catch (e) {
+    alert(e.message);
+    btn.disabled = false;
+    btn.textContent = '🎓 Full Plagiarism + Turnitin Report';
+  }
+}
+
+async function loadHistory(){
+  try {
+    const res = await fetch('/api/humanizer/history');
+    const items = await res.json();
+    const box = document.getElementById('historyList');
+    if (!items.length){
+      box.innerHTML = '<div style="font-size:11.5px;color:var(--subtle);padding:10px 6px;">No saved runs yet.</div>';
+      return;
+    }
+    box.innerHTML = items.map(h => `
+      <div class="hist-item" onclick="loadHistoryEntry('${esc(h.id)}')">
+        <button class="hist-del" onclick="event.stopPropagation();deleteHistoryEntry('${esc(h.id)}')">✕</button>
+        <div class="hist-preview">${esc(h.preview)}</div>
+        <div class="hist-meta">
+          <span>Lvl ${h.level} · ${h.word_count}w</span>
+          <span style="color:${h.after_ai_percent<=15?'#059669':'#d97706'};font-weight:700;">${h.before_ai_percent}%→${h.after_ai_percent}%</span>
+        </div>
+      </div>
+    `).join('');
+    window._historyCache = items;
+  } catch (e) {}
+}
+
+function loadHistoryEntry(id){
+  const h = (window._historyCache || []).find(x => x.id === id);
+  if (!h) return;
+  document.getElementById('inputText').value = h.original_text || '';
+  onInputChanged();
+  currentRun = {
+    run_id: h.id,
+    original_text: h.original_text,
+    before_ai_percent: h.before_ai_percent,
+    after_ai_percent: h.after_ai_percent,
+    level: h.level,
+    drafts: [{
+      draft_index: 1,
+      is_best: true,
+      text: h.best_text,
+      provider_used: h.model_tier,
+      ai_percent: h.after_ai_percent,
+      human_percent: Math.round(100 - h.after_ai_percent),
+      semantic_sim: null,
+      facts_ok: true,
+      ai_isms_removed: 0,
+      scan: {
+        overall_ai_percent: h.after_ai_percent,
+        human_percent: Math.round(100 - h.after_ai_percent),
+        document_metrics: {},
+        ai_isms_count: 0,
+        sentences: [],
+      },
+      diff: [],
+    }],
+    sentence_alternatives: {},
+    trace: [],
+  };
+  currentDraftIdx = 0;
+  setLevel(h.level || 8);
+  renderOutputStudio();
+}
+
+async function deleteHistoryEntry(id){
+  await fetch(`/api/humanizer/history/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  loadHistory();
+}
+
+async function checkHealth(){
+  try {
+    const res = await fetch('/api/health');
+    const h = await res.json();
+    const b = document.getElementById('engineHealthBadge');
+    if (h.cloud_ready){
+      b.textContent = `Multi-Provider Active (${h.active_channels} channels)`;
+    } else {
+      b.textContent = 'Offline Local Engine Ready';
+      b.style.background = '#e2e8f0';
+      b.style.color = '#1e293b';
+    }
+  } catch (e) {}
+}
+
+async function checkPrefillJob(){
+  const params = new URLSearchParams(window.location.search);
+  const jobId = params.get('job') || params.get('prefill_job');
+  if (!jobId) return;
+  try {
+    const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+    if (!res.ok) return;
+    const job = await res.json();
+    const paras = (job.document?.paragraphs || [])
+      .filter(p => ['prose', 'list_item', 'heading'].includes(p.section))
+      .map(p => p.text)
+      .filter(Boolean);
+    const text = paras.length ? paras.join('\n\n') : (job.document?.full_text || '');
+    if (text){
+      document.getElementById('inputText').value = text;
+      onInputChanged();
+    }
+  } catch (e) {}
+}
+
+async function runStandaloneParaphrase(){
+  const src = document.getElementById('apSourceText').value.trim();
+  if (!src){ alert('Paste a source passage first.'); return; }
+  const btn = document.getElementById('btnRunClosedBook');
+  btn.disabled = true;
+  btn.textContent = '⏳ Running 3-Step Closed-Book Pipeline...';
+  const box = document.getElementById('apResultBox');
+  box.classList.remove('hidden');
+  box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);">Distilling concepts, synthesizing blind, checking ≤3 consecutive words &amp; running Google Test...</div>';
+  try {
+    const res = await fetch('/api/anti_plagiarism/paraphrase', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        source_text: src,
+        authors: document.getElementById('apAuthors').value.trim() || null,
+        year: document.getElementById('apYear').value.trim() || null,
+        page: document.getElementById('apPage').value.trim() || null,
+        source_title: document.getElementById('apTitle').value.trim(),
+        source_url: document.getElementById('apUrl').value.trim(),
+        citation_style: document.getElementById('apStyle').value,
+        use_citation_sandwich: document.getElementById('apSandwich').checked,
+        run_google_test: document.getElementById('apGoogleTest').checked,
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Paraphrase failed');
+    const ov = d.overlap_check || {};
+    const st = d.citation_style || 'mla';
+    const inlineCit = (d.citations || {})[`${st}_inline`] || '';
+    const refCit = (d.citations || {})[`${st}_reference`] || '';
+    const gt = d.google_test;
+
+    box.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+        <span class="pill" style="background:${ov.passes_wqu_3word_rule?'#dcfce7':'#fef3c7'};color:${ov.passes_wqu_3word_rule?'#166534':'#92400e'};">
+          Max Consecutive Overlap: ${ov.max_consecutive_words ?? 0} words (&le;3 ${ov.passes_wqu_3word_rule?'✓':'!'})
+        </span>
+        <span class="pill" style="background:#e0f2fe;color:#0369a1;">4-Gram Overlap: ${Math.round((ov.fourgram_jaccard||0)*100)}%</span>
+        <span class="pill" style="background:${d.ai_percent<=20?'#dcfce7':'#fef3c7'};color:${d.ai_percent<=20?'#166534':'#92400e'};">AI Score: ${d.ai_percent}%</span>
+        ${gt ? `<span class="pill" style="background:${gt.passed?'#dcfce7':'#fee2e2'};color:${gt.passed?'#166534':'#991b1b'};">Google Test: ${gt.passed?'PASS ✓':'WARN'}</span>` : ''}
+      </div>
+      <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:10px;font-size:12px;">
+        <strong>Step 1 — Extracted Atomic Ideas:</strong>
+        <ul style="margin:4px 0 0 16px;">${(d.atomic_notes||[]).map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+      </div>
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:12px;color:#166534;">Step 2 — Closed-Book Paraphrase (${esc(st.toUpperCase())})</strong>
+          <button class="btn btn-sm" onclick="navigator.clipboard.writeText(${JSON.stringify(d.final_text)});this.textContent='✓ Copied!'">📋 Copy</button>
+        </div>
+        <div style="font-size:13.5px;line-height:1.65;color:#0f172a;">${esc(d.final_text)}</div>
+      </div>
+      ${gt ? `<div style="font-size:11.5px;color:#475569;margin-bottom:8px;">🔎 ${esc(gt.note)}</div>` : ''}
+      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px;font-size:12px;">
+        <div><strong>In-Text (${esc(st.toUpperCase())}):</strong> <code>${esc(inlineCit)}</code></div>
+        <div style="margin-top:4px;"><strong>Works Cited / Reference:</strong> ${esc(refCit)}</div>
+      </div>`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;font-size:12.5px;">${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📚 Run 3-Step Closed-Book Paraphrase';
+  }
+}
+
+async function buildCitationPair(){
+  const title = document.getElementById('apTitle').value.trim();
+  if (!title){ alert('Enter Source Title first (plus Author/Year/URL as available).'); return; }
+  const box = document.getElementById('apResultBox');
+  box.classList.remove('hidden');
+  box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);">Building Two-Part In-Text + Works Cited pair...</div>';
+  const vv = document.getElementById('apVolVer').value.trim();
+  const pd = document.getElementById('apPagesDate').value.trim();
+  const srcType = document.getElementById('apSrcType').value;
+  let vol = '', iss = '', ver = '', pgs = '', udate = '';
+  if (srcType === 'code' || /^v?\d+\.\d+/i.test(vv)){ ver = vv; }
+  else if (vv){
+    const parts = vv.split(/[,;/]/).map(s => s.replace(/^(vol\.?|no\.?)\s*/i, '').trim()).filter(Boolean);
+    vol = parts[0] || '';
+    iss = parts[1] || '';
+  }
+  if (srcType === 'youtube' || /[A-Za-z]/.test(pd)){ udate = pd; } else { pgs = pd; }
+  const cont = document.getElementById('apContainer').value.trim();
+  try {
+    const res = await fetch('/api/anti_plagiarism/build_citation', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        title,
+        authors: document.getElementById('apAuthors').value.trim() || null,
+        year: document.getElementById('apYear').value.trim() || null,
+        page: document.getElementById('apPage').value.trim() || null,
+        url: document.getElementById('apUrl').value.trim(),
+        source_type: srcType,
+        container: cont,
+        publisher: cont,
+        volume: vol,
+        issue: iss,
+        version: ver,
+        pages: pgs,
+        upload_date: udate,
+        citation_style: document.getElementById('apStyle').value,
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Citation build failed');
+    box.innerHTML = `
+      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:12px;font-size:12.5px;">
+        <div style="font-weight:700;margin-bottom:8px;color:#92400e;">📇 Two-Part Citation Pair (${esc(d.selected_style.toUpperCase())})</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <strong>1. In-Text Citation:</strong>
+          <button class="btn btn-sm" onclick="copyFromEl('cpPairInline', this)">📋 Copy</button>
+        </div>
+        <div id="cpPairInline" style="background:#fff;padding:7px;border-radius:6px;margin-bottom:8px;"><code>${esc(d.selected_inline)}</code></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <strong>2. Works Cited / Reference Entry:</strong>
+          <button class="btn btn-sm" onclick="copyFromEl('cpPairRef', this)">📋 Copy</button>
+        </div>
+        <div id="cpPairRef" style="background:#fff;padding:7px;border-radius:6px;margin-bottom:6px;">${esc(d.selected_reference)}</div>
+        <div style="font-size:11.5px;color:#475569;">Signal Phrase Option: <em>"${esc(d.signal_phrase)} ..."</em></div>
+      </div>`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;font-size:12.5px;">${esc(e.message)}</div>`;
+  }
+}
+
+async function runStandaloneAudit(){
+  const txt = document.getElementById('apSourceText').value.trim();
+  if (!txt){ alert('Paste draft text first.'); return; }
+  const box = document.getElementById('apAuditBox');
+  box.classList.remove('hidden');
+  box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);">Auditing ratio, TEAT balance &amp; Two-Part citation pairing...</div>';
+  try {
+    const res = await fetch('/api/anti_plagiarism/audit', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text: txt }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Audit failed');
+    const ca = d.citation_audit || {};
+    const cp = ca.citation_pairing || {};
+    const orph = (cp.orphan_in_text_citations || []).length;
+    const uncit = (cp.uncited_references || []).length;
+    box.innerHTML = `
+      <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px;font-size:12.5px;">
+        <div style="font-weight:700;margin-bottom:6px;">${esc(d.overall_originality_grade)}</div>
+        <div style="margin-bottom:6px;">Source Ratio: <strong>${d.source_material_ratio_percent}%</strong> (Original: ${d.original_work_percent}%) · Style: <strong>${esc(ca.dominant_style)}</strong> (${ca.mixed_styles_detected?'Mixed!':'Consistent'}) · Refs Section: <strong>${ca.has_reference_section?'Present':'Missing'}</strong></div>
+        <div style="margin-bottom:6px;">Two-Part Pairing: <strong>${cp.matched_count || 0} matched</strong> · Orphan In-Text: <strong style="color:${orph?'#e11d48':'#059669'};">${orph}</strong> · Uncited Refs: <strong style="color:${uncit?'#d97706':'#059669'};">${uncit}</strong> · A–Z Order: <strong>${cp.alphabetical_order_ok !== false ? 'OK' : 'Unsorted'}</strong></div>
+        <div><strong>TEAT Warnings (${(d.teat_warnings||[]).length}):</strong> ${(d.teat_warnings||[]).map(t => esc(t.advice)).join(' | ') || 'None — balanced.'}</div>
+        <ul style="margin:6px 0 0 18px;">${(d.prioritized_action_plan||[]).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      </div>`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;font-size:12.5px;">${esc(e.message)}</div>`;
+  }
+}
+
+function copyFromEl(elId, btn){
+  const el = document.getElementById(elId);
+  if (!el) return;
+  navigator.clipboard.writeText(el.textContent || '');
+  if (btn){ btn.textContent = '✓ Copied'; }
+}
+
+async function runClaimGrounder(){
+  const txt = document.getElementById('aiPolText').value.trim();
+  if (!txt){ alert('Paste AI text or draft claims first.'); return; }
+  const btn = document.getElementById('btnGroundClaims');
+  const box = document.getElementById('aiPolResultBox');
+  btn.disabled = true;
+  btn.textContent = '⏳ Querying Peer-Reviewed Literature...';
+  box.classList.remove('hidden');
+  box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);">Checking claims live across OpenAlex, CrossRef &amp; Europe PMC...</div>';
+  try {
+    const res = await fetch('/api/ai_policy/ground_claims', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text: txt, max_claims: 5, citation_style: document.getElementById('aiPolStyle').value }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Fact grounding failed');
+    const claimsHtml = (d.claims || []).map((c, idx) => {
+      const badgeBg = c.status === 'VERIFIED_PEER_REVIEWED' ? '#dcfce7' : (c.status === 'PARTIALLY_SUPPORTED_CHECK_REQUIRED' ? '#fef3c7' : '#fee2e2');
+      const badgeFg = c.status === 'VERIFIED_PEER_REVIEWED' ? '#166534' : (c.status === 'PARTIALLY_SUPPORTED_CHECK_REQUIRED' ? '#92400e' : '#991b1b');
+      const srcs = (c.supporting_sources || []).map(s => `
+        <div style="padding:6px 8px;background:#fff;border:1px solid var(--border);border-radius:6px;margin-top:5px;font-size:11.5px;">
+          <span class="pill" style="background:${s.authority.authoritative?'#dcfce7':'#fee2e2'};color:${s.authority.authoritative?'#166534':'#991b1b'};margin-right:4px;">${esc(s.authority.label)}</span>
+          <strong>${esc(s.title)}</strong> (${esc(s.year || 'n.d.')}) · Overlap ${(s.overlap_ratio*100).toFixed(0)}%
+          <div style="color:#475569;margin-top:2px;">In-text: <code>${esc(s.inline_citation)}</code></div>
+          <div style="color:#475569;margin-top:2px;">Ref: ${esc(s.full_reference)}</div>
+        </div>`).join('') || '<div style="font-size:11.5px;color:#991b1b;margin-top:4px;">No supporting scholarly literature found.</div>';
+      return `<div style="padding:10px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+          <strong>Claim ${idx + 1}</strong>
+          <span class="pill" style="background:${badgeBg};color:${badgeFg};">${esc(c.status_label)}</span>
+        </div>
+        <div style="font-size:12.5px;color:#0f172a;margin-bottom:4px;">"${esc(c.text)}"</div>
+        <div style="font-size:11.5px;color:#475569;">${esc(c.recommendation)}</div>
+        ${srcs}
+      </div>`;
+    }).join('');
+    box.innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <span class="pill" style="background:#eef2ff;color:#3730a3;">Grounding Score: ${d.grounding_score_percent}%</span>
+        <span class="pill" style="background:#dcfce7;color:#166534;">Verified Peer-Reviewed: ${d.verified_peer_reviewed}</span>
+        <span class="pill" style="background:#fef3c7;color:#92400e;">Partial / Numeric Warning: ${(d.partially_supported||0)+(d.numeric_mismatch||0)}</span>
+        <span class="pill" style="background:#fee2e2;color:#991b1b;">Unverified Risk: ${d.unverified_high_risk}</span>
+      </div>
+      ${claimsHtml || '<div style="font-size:12.5px;color:var(--muted);">No verifiable factual claims extracted.</div>'}`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;font-size:12.5px;">${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔬 Verify Facts vs Peer-Reviewed Journals';
+  }
+}
+
+async function runAiPolicyAuditStudio(){
+  const txt = document.getElementById('aiPolText').value.trim();
+  if (!txt){ alert('Paste report text first.'); return; }
+  const btn = document.getElementById('btnAuditAiPolicy');
+  const box = document.getElementById('aiPolResultBox');
+  btn.disabled = true;
+  btn.textContent = '⏳ Auditing...';
+  box.classList.remove('hidden');
+  try {
+    const res = await fetch('/api/ai_policy/audit', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        text: txt,
+        raw_ai_output: document.getElementById('aiPolRawAi').value.trim() || null,
+        ai_used: true,
+        min_words: document.getElementById('aiPolMinW').value || null,
+        max_words: document.getElementById('aiPolMaxW').value || null,
+      }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Audit failed');
+    const ct = d.critical_thinking || {};
+    const listHtml = (d.checklist || []).map(c => {
+      const bg = c.status === 'PASS' ? '#f0fdf4' : (c.status === 'WARN' ? '#fffbeb' : '#fff1f2');
+      const bd = c.status === 'PASS' ? '#bbf7d0' : (c.status === 'WARN' ? '#fde68a' : '#fecdd3');
+      return `<div style="padding:8px;border:1px solid ${bd};background:${bg};border-radius:6px;margin-bottom:6px;font-size:12px;">
+        <strong>${esc(c.status)} · ${esc(c.title)}</strong>
+        <div style="color:#334155;margin-top:2px;">${esc(c.summary)}</div>
+        ${c.status !== 'PASS' ? `<div style="color:#475569;margin-top:2px;"><strong>Action:</strong> ${esc(c.action)}</div>` : ''}
+      </div>`;
+    }).join('');
+    const socHtml = (ct.paragraphs || []).filter(p => (p.socratic_prompts || []).length > 0).map(p => `
+      <div style="padding:8px;border:1px solid #fde68a;background:#fffbeb;border-radius:6px;margin-bottom:6px;font-size:12px;">
+        <strong>Paragraph ${p.paragraph_index} (Summary-Only ${p.score}%):</strong>
+        <ul style="margin:4px 0 0 18px;">${p.socratic_prompts.map(q => `<li>${esc(q)}</li>`).join('')}</ul>
+      </div>`).join('');
+    box.innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <span class="pill" style="background:#eef2ff;color:#3730a3;">Compliance: ${d.compliance_score}% (${esc(d.overall_status)})</span>
+        <span class="pill" style="background:#e0f2fe;color:#0369a1;">Critical Thinking: ${ct.critical_thinking_score ?? 0}%</span>
+        <span class="pill" style="background:#f1f5f9;color:#334155;">Length: ${d.word_count} words (~${d.estimated_pages} pages)</span>
+      </div>
+      ${listHtml}
+      ${socHtml ? `<div style="font-weight:700;margin:8px 0 4px;font-size:12.5px;">Socratic Coaching Prompts (Build Your Own Analysis &amp; Application)</div>${socHtml}` : ''}`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;font-size:12.5px;">${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚖️ Run 8-Point WQU AI Policy Audit';
+  }
+}
+
+async function runDisclosureGenerator(){
+  const box = document.getElementById('aiPolResultBox');
+  box.classList.remove('hidden');
+  try {
+    const res = await fetch('/api/ai_policy/disclosure', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        tool_name: document.getElementById('aiPolTool').value,
+        model_version: document.getElementById('aiPolVer').value.trim(),
+        prompt_summary: document.getElementById('aiPolPrompt').value.trim(),
+        advantage_category: document.getElementById('aiPolAdvCat').value,
+        citation_style: document.getElementById('aiPolStyle').value,
+      }),
+    });
+    const d = await res.json();
+    box.innerHTML = `
+      <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:12px;font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong>Selected In-Text Citation (${esc(d.citation_style.toUpperCase())})</strong>
+          <button class="btn btn-sm" onclick="copyFromEl('discInlineTxt', this)">📋 Copy</button>
+        </div>
+        <div id="discInlineTxt" style="background:#fff;padding:7px;border-radius:6px;margin-bottom:8px;">${esc(d.selected_style_inline)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong>Full End Reference (${esc(d.citation_style.toUpperCase())})</strong>
+          <button class="btn btn-sm" onclick="copyFromEl('discRefTxt', this)">📋 Copy</button>
+        </div>
+        <div id="discRefTxt" style="background:#fff;padding:7px;border-radius:6px;margin-bottom:8px;">${esc(d.selected_style_reference)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong>Mandatory WQU Advantage Footnote</strong>
+          <button class="btn btn-sm" onclick="copyFromEl('discFnTxt', this)">📋 Copy</button>
+        </div>
+        <div id="discFnTxt" style="background:#fff;padding:7px;border-radius:6px;">${esc(d.footnote_text)}</div>
+      </div>`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;font-size:12.5px;">${esc(e.message)}</div>`;
+  }
+}
+
+async function runWritingAuditStudio(){
+  const txt = document.getElementById('wrtText').value.trim();
+  if (!txt){ alert('Paste draft or essay text first.'); return; }
+  const btn = document.getElementById('btnRunWritingAudit');
+  const box = document.getElementById('wrtResultBox');
+  btn.disabled = true;
+  btn.textContent = '⏳ Auditing...';
+  box.classList.remove('hidden');
+  try {
+    const res = await fetch('/api/writing/audit', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text: txt }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Writing audit failed');
+    const v = d.voice || {};
+    const m = d.mechanics || {};
+    const org = d.organization || {};
+    const md = org.metadiscourse || {};
+    const listHtml = (d.checklist || []).map(c => {
+      const bg = c.status === 'PASS' ? '#f0fdf4' : (c.status === 'WARN' ? '#fffbeb' : '#fff1f2');
+      const bd = c.status === 'PASS' ? '#bbf7d0' : (c.status === 'WARN' ? '#fde68a' : '#fecdd3');
+      return `<div style="padding:8px;border:1px solid ${bd};background:${bg};border-radius:6px;margin-bottom:6px;font-size:12px;">
+        <strong>${esc(c.status)} · ${esc(c.title)}</strong>
+        <div style="color:#334155;margin-top:2px;">${esc(c.summary)}</div>
+      </div>`;
+    }).join('');
+    const passHtml = (v.instances || []).slice(0, 5).map(p => `
+      <div style="padding:6px 8px;background:#fff;border:1px solid var(--border);border-radius:6px;margin-top:4px;font-size:11.5px;">
+        <strong>${esc(p.type === 'actor_unknown' ? 'Actor Unknown' : 'By-Agent')}</strong>: <code>${esc(p.matched_phrase)}</code> — ${esc(p.sentence_preview)}
+      </div>`).join('');
+    box.innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <span class="pill" style="background:#ecfdf5;color:#065f46;">Writing Score: ${d.writing_score}% (${esc(d.grade_band)})</span>
+        <span class="pill" style="background:#e0f2fe;color:#0369a1;">Passive Voice: ${v.passive_ratio_percent ?? 0}% (${v.actor_unknown_count ?? 0} unknown actor)</span>
+        <span class="pill" style="background:#f1f5f9;color:#334155;">Mechanics Issues: ${m.total_issues ?? 0}</span>
+        <span class="pill" style="background:#f1f5f9;color:#334155;">Metadiscourse: ${md.density_percent ?? 0}% (${esc(md.status || 'balanced')})</span>
+      </div>
+      ${listHtml}
+      ${passHtml ? `<div style="font-weight:700;margin-top:8px;font-size:12px;">Passive Voice Detections</div>${passHtml}` : ''}`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;font-size:12.5px;">${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📋 Run WQU Writing Audit (9-Point)';
+  }
+}
+
+async function runWritingPolishStudio(){
+  const txt = document.getElementById('wrtText').value.trim();
+  if (!txt){ alert('Paste draft or essay text first.'); return; }
+  const btn = document.getElementById('btnRunWritingPolish');
+  const box = document.getElementById('wrtResultBox');
+  btn.disabled = true;
+  btn.textContent = '⏳ Polishing...';
+  box.classList.remove('hidden');
+  try {
+    const res = await fetch('/api/writing/polish', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text: txt }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Polish failed');
+    const chHtml = (d.changes_applied || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>No mechanics changes needed — text already conforms.</li>';
+    box.innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <span class="pill" style="background:#ecfdf5;color:#065f46;">Score: ${d.before_score}% &rarr; ${d.after_score}% (${esc(d.after_grade_band)})</span>
+        <span class="pill" style="background:#eef2ff;color:#3730a3;">Changes Applied: ${d.changes_count}</span>
+      </div>
+      <ul style="margin:0 0 10px 18px;font-size:12px;">${chHtml}</ul>
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:12px;color:#166534;">Polished Text (Quotes &amp; References Preserved)</strong>
+          <button class="btn btn-sm" onclick="copyFromEl('wrtPolishedTxt', this)">📋 Copy</button>
+        </div>
+        <div id="wrtPolishedTxt" style="font-size:13px;line-height:1.65;white-space:pre-wrap;color:#0f172a;">${esc(d.polished_text)}</div>
+      </div>`;
+  } catch (e) {
+    box.innerHTML = `<div style="color:#b91c1c;font-size:12.5px;">${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ Auto-Polish Mechanics (Quote-Safe)';
+  }
+}
+
+async function polishActiveDraftWqu(btn){
+  const draft = getActiveDraft();
+  if (!draft || !draft.text) return;
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Polishing...';
+  try {
+    const res = await fetch('/api/writing/polish', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text: draft.text }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Polish failed');
+    draft.text = d.polished_text;
+    setOutputView(currentView || 'interactive');
+    btn.textContent = d.changes_count ? `✓ Polished (${d.changes_count})` : '✓ Already Clean';
+    setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1800);
+  } catch (e) {
+    alert(e.message);
+    btn.textContent = old;
+    btn.disabled = false;
+  }
+}
+
+initUI();
+</script>
+</body>
+</html>
