@@ -1,0 +1,12 @@
+.env
+.env.*
+__pycache__/
+*.py[cod]
+samples/
+app/data/
+evals/
+*.rar
+*.db
+*.log
+*.jsonl
+.git/

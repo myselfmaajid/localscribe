@@ -78,5 +78,10 @@ def get_core_api_key() -> Optional[str]:
     return get_optional_key("CORE_API_KEY") or get_optional_key("CORE_KEY")
 
 
+def get_admin_password() -> Optional[str]:
+    """Optional admin passcode for online/mobile deployments (if unset, local open mode is active)."""
+    return get_optional_key("VERISCHOLAR_ADMIN_PASSWORD")
+
+
 # Auto-load on import
 load_env_defaults()

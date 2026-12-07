@@ -5,21 +5,25 @@ Closed-Loop Academic Humanizer & Originality Rewriter, and Word (.docx) Export.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import re
 import threading
+import time
 import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .config import (
+    get_admin_password,
     get_core_api_key,
     get_gemini_api_key,
     get_groq_api_key,
@@ -42,6 +46,48 @@ for d in (UPLOADS_DIR, JOBS_DIR, REFS_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="VeriScholar — Academic Originality & AI Integrity Studio", version="4.0.0")
+
+_SESSION_COOKIE_NAME = "vs_session"
+_SESSION_TTL_SEC = 7 * 24 * 3600
+_PUBLIC_PATHS = {"/login", "/api/auth/login", "/api/auth/logout", "/api/health", "/favicon.ico"}
+
+
+def _sign_session_token(ts_str: str, admin_pw: str) -> str:
+    secret = (os.environ.get("VERISCHOLAR_SESSION_SECRET") or admin_pw).encode("utf-8")
+    return hmac.new(secret, ts_str.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _is_valid_session_cookie(token: Optional[str], admin_pw: str) -> bool:
+    if not token or "." not in token:
+        return False
+    ts_str, sig = token.rsplit(".", 1)
+    if not ts_str.isdigit():
+        return False
+    age = time.time() - int(ts_str)
+    if age < -60 or age > _SESSION_TTL_SEC:
+        return False
+    expected = _sign_session_token(ts_str, admin_pw)
+    return hmac.compare_digest(sig, expected)
+
+
+@app.middleware("http")
+async def admin_auth_middleware(request: Request, call_next):
+    admin_pw = get_admin_password()
+    if not admin_pw:
+        return await call_next(request)
+
+    path = request.url.path
+    if path in _PUBLIC_PATHS or path.startswith("/static/"):
+        return await call_next(request)
+
+    cookie_val = request.cookies.get(_SESSION_COOKIE_NAME)
+    if _is_valid_session_cookie(cookie_val, admin_pw):
+        return await call_next(request)
+
+    if path.startswith("/api/"):
+        return JSONResponse({"detail": "Authentication required"}, status_code=401)
+    return RedirectResponse(url="/login", status_code=302)
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -209,6 +255,92 @@ async def index() -> FileResponse:
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon() -> Response:
     return Response(status_code=204)
+
+
+_LOGIN_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VeriScholar — Admin Sign In</title>
+<style>
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:#0f172a; color:#0f172a; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:16px; }
+  .card { width:100%; max-width:380px; background:#fff; border-radius:14px; padding:28px 24px; box-shadow:0 20px 45px rgba(0,0,0,0.35); }
+  .brand { font-size:20px; font-weight:800; color:#0f172a; margin-bottom:4px; }
+  .sub { font-size:13px; color:#64748b; margin-bottom:18px; }
+  label { display:block; font-size:12px; font-weight:600; color:#334155; margin-bottom:6px; }
+  input { width:100%; box-sizing:border-box; padding:11px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:15px; margin-bottom:14px; }
+  button { width:100%; padding:11px; border:none; border-radius:8px; background:#3730a3; color:#fff; font-size:15px; font-weight:700; cursor:pointer; }
+  button:disabled { opacity:0.6; }
+  .err { color:#b91c1c; font-size:12.5px; margin-bottom:10px; display:none; }
+</style>
+</head>
+<body>
+  <form class="card" onsubmit="doLogin(event)">
+    <div class="brand">🛡️ VeriScholar Studio</div>
+    <div class="sub">Enter your admin passcode to access Similarity, AI &amp; Humanizer tools.</div>
+    <label for="pw">Admin Passcode</label>
+    <input id="pw" type="password" placeholder="Enter VERISCHOLAR_ADMIN_PASSWORD" autocomplete="current-password" required />
+    <div id="err" class="err">Invalid passcode.</div>
+    <button id="btn" type="submit">Sign In</button>
+  </form>
+<script>
+async function doLogin(e){
+  e.preventDefault();
+  const btn = document.getElementById('btn');
+  const err = document.getElementById('err');
+  err.style.display = 'none';
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/auth/login', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ password: document.getElementById('pw').value })
+    });
+    if (!res.ok) throw new Error('Invalid passcode');
+    window.location.href = '/';
+  } catch (ex) {
+    err.style.display = 'block';
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>"""
+
+
+@app.get("/login", response_class=HTMLResponse)
+async def login_page() -> HTMLResponse:
+    return HTMLResponse(_LOGIN_HTML)
+
+
+@app.post("/api/auth/login")
+async def api_auth_login(payload: Dict[str, Any] = Body(...)) -> Response:
+    admin_pw = get_admin_password()
+    if not admin_pw:
+        return JSONResponse({"ok": True, "auth_required": False})
+    supplied = str(payload.get("password") or "")
+    if not hmac.compare_digest(supplied, admin_pw):
+        raise HTTPException(status_code=401, detail="Invalid passcode.")
+    ts_str = str(int(time.time()))
+    token = f"{ts_str}.{_sign_session_token(ts_str, admin_pw)}"
+    resp = JSONResponse({"ok": True, "auth_required": True})
+    resp.set_cookie(
+        key=_SESSION_COOKIE_NAME,
+        value=token,
+        max_age=_SESSION_TTL_SEC,
+        httponly=True,
+        samesite="lax",
+    )
+    return resp
+
+
+@app.post("/api/auth/logout")
+@app.get("/logout")
+async def api_auth_logout() -> Response:
+    resp = RedirectResponse(url="/login", status_code=302)
+    resp.delete_cookie(_SESSION_COOKIE_NAME)
+    return resp
 
 
 @app.get("/api/health")
